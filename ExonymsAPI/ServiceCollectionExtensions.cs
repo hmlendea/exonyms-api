@@ -2,16 +2,16 @@ using System;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using NuciAPI.Client;
+using NuciLog;
+using NuciLog.Configuration;
+using NuciLog.Core;
+
 using ExonymsAPI.Client.TransliterationAPI;
 using ExonymsAPI.Configuration;
 using ExonymsAPI.Service;
 using ExonymsAPI.Service.Gatherers;
 using ExonymsAPI.Service.Processors;
-
-using NuciAPI.Client;
-using NuciLog;
-using NuciLog.Core;
-using NuciLog.Configuration;
 
 namespace ExonymsAPI
 {

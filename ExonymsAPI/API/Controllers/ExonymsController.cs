@@ -15,7 +15,7 @@ namespace ExonymsAPI.API.Controllers
     [Route("[controller]")]
     public sealed class ExonymsController(
         IExonymsService exonymsService,
-        SecuritySettings securitySettings) : NuciApiController
+        SecuritySettings securitySettings) : NuciApiController, IExonymsController
     {
         [HttpGet]
         public ActionResult Get([FromQuery] GetExonymsRequest request)

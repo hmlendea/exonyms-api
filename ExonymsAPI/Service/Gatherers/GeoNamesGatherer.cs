@@ -4,12 +4,14 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+
+using NuciExtensions;
+using NuciLog.Core;
+
 using ExonymsAPI.Client.TransliterationAPI;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Models;
 using ExonymsAPI.Service.Processors;
-using NuciExtensions;
-using NuciLog.Core;
 
 namespace ExonymsAPI.Service.Gatherers
 {

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using ExonymsAPI.Service.Models;
+
 using NuciAPI.Responses;
+
+using ExonymsAPI.Service.Models;
 
 namespace ExonymsAPI.API.Responses
 {

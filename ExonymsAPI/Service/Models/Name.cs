@@ -11,7 +11,15 @@ namespace ExonymsAPI.Service.Models
 
         public string Value
         {
-            get => string.IsNullOrWhiteSpace(value) ? OriginalValue : value;
+            get
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return OriginalValue;
+                }
+
+                return value;
+            }
             set => this.@value = value;
         }
 
@@ -50,7 +58,12 @@ namespace ExonymsAPI.Service.Models
 
         public override int GetHashCode()
         {
-            return Value?.GetHashCode() ?? 0;
+            if (Value is null)
+            {
+                return 0;
+            }
+
+            return Value.GetHashCode();
         }
     }
 }
