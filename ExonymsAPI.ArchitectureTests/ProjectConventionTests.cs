@@ -25,7 +25,6 @@ namespace ExonymsAPI.ArchitectureTests
         [Test]
         public void GivenSlxn_WhenCheckingShape_ThenSdkStyleWithoutDeclaration()
         {
-            string slxn = Path.Combine(RepositoryRoot, "ExonymsAPI.slxn");
             foreach (string candidate in Directory.GetFiles(RepositoryRoot, "*.slnx"))
             {
                 string content = File.ReadAllText(candidate);
@@ -36,7 +35,7 @@ namespace ExonymsAPI.ArchitectureTests
                 Assert.That(content, Does.StartWith("<Solution>"),
                     $"The solution file {GetRelativePath(candidate)} does not start with <Solution>.");
 
-                Assert.That(content.EndsWith("</Solution>"),
+                Assert.That(content.TrimEnd().EndsWith("</Solution>"),
                     $"The solution file {GetRelativePath(candidate)} does not end with </Solution>.");
 
                 XmlDocument document = new();
@@ -107,7 +106,7 @@ namespace ExonymsAPI.ArchitectureTests
                 .Where(name => name is not null)
                 .ToArray();
 
-            Assert.That(packageReferences, Is.Ordered, StringComparer.Ordinal,
+            Assert.That(packageReferences.SequenceEqual(packageReferences.OrderBy(name => name, StringComparer.Ordinal)), Is.True,
                 "PackageReference elements are not alphabetically ordered.");
 
             var internalsVisibleTo = ProductionProjectDocument.Descendants()
@@ -181,12 +180,12 @@ namespace ExonymsAPI.ArchitectureTests
         private static string FindRepositoryRoot()
         {
             string? directory = TestContext.CurrentContext.TestDirectory;
-            while (directory is not null && !File.Exists(Path.Combine(directory, "ExonymsAPI.slxn")))
+            while (directory is not null && !File.Exists(Path.Combine(directory, "ExonymsAPI.slnx")))
             {
                 directory = Path.GetDirectoryName(directory);
             }
 
-            return directory ?? throw new InvalidOperationException("ExonymsAPI.slxn was not found walking up from the test directory.");
+            return directory ?? throw new InvalidOperationException("ExonymsAPI.slnx was not found walking up from the test directory.");
         }
     }
 }

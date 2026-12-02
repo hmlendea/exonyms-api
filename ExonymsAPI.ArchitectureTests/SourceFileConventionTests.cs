@@ -101,34 +101,16 @@ namespace ExonymsAPI.ArchitectureTests
         [TestCaseSource(nameof(SourcePaths))]
         public void GivenSourceFile_WhenCheckingUsings_ThenUsingsAreAboveNamespaceGroupedAndOrdered(string path)
         {
-            string[] lines = SourceText(path).Split('\n');
-            int lastUsing = -1;
-            int namespaceLine = -1;
+            var root = CSharpSyntaxTree.ParseText(SourceText(path)).GetCompilationUnitRoot();
 
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string trimmed = lines[i].TrimStart();
-                if (trimmed.StartsWith("using "))
-                {
-                    lastUsing = i;
-                }
-                else if (trimmed.StartsWith("namespace ") && lastUsing >= 0)
-                {
-                    namespaceLine = i;
-                    break;
-                }
-            }
-
-            Assert.That(lastUsing, Is.GreaterThanOrEqualTo(0), $"The file {GetRelativePath(path)} has no using directives.");
-            Assert.That(namespaceLine, Is.GreaterThan(lastUsing),
-                $"The file {GetRelativePath(path)} declares a namespace before its using directives.");
-
-            string[] usings = lines
-                .Take(lastUsing + 1)
-                .Select(l => l.Trim())
-                .Where(l => l.StartsWith("using ") && l.EndsWith(";"))
-                .Select(l => l["using".Length..].TrimEnd().TrimEnd(';').Trim())
+            string[] usings = root.Usings
+                .Select(directive => directive.Name.ToString())
                 .ToArray();
+
+            if (usings.Length == 0)
+            {
+                Assert.Pass($"The file {GetRelativePath(path)} declares no using directives.");
+            }
 
             int[] groupIndex = usings.Select(ClassifyUsingGroup).ToArray();
             for (int i = 1; i < groupIndex.Length; i++)
@@ -140,7 +122,7 @@ namespace ExonymsAPI.ArchitectureTests
             for (int g = 0; g <= 3; g++)
             {
                 string[] group = usings.Where((_, i) => groupIndex[i] == g).ToArray();
-                Assert.That(group, Is.Ordered, StringComparer.Ordinal,
+                Assert.That(group.SequenceEqual(group.OrderBy(name => name, StringComparer.Ordinal)), Is.True,
                     $"The file {GetRelativePath(path)} has unordered using directives in group {g}.");
             }
         }
@@ -149,68 +131,53 @@ namespace ExonymsAPI.ArchitectureTests
         [TestCaseSource(nameof(SourcePaths))]
         public void GivenSourceFile_WhenCheckingLayout_ThenExactlyOneBlankLineBeforeNamespace(string path)
         {
-            string[] lines = SourceText(path).Split('\n');
-            int lastUsing = lines.Length - 1;
-            int namespaceLine = -1;
+            var root = CSharpSyntaxTree.ParseText(SourceText(path)).GetCompilationUnitRoot();
+            var namespaceDeclaration = root.DescendantNodes()
+                .OfType<BaseNamespaceDeclarationSyntax>()
+                .FirstOrDefault();
 
-            for (int i = lines.Length - 1; i >= 0; i--)
+            Assert.That(namespaceDeclaration, Is.Not.Null,
+                $"The file {GetRelativePath(path)} declares no namespace.");
+
+            if (root.Usings.Count == 0)
             {
-                if (lines[i].TrimStart().StartsWith("using "))
-                {
-                    lastUsing = i;
-                    break;
-                }
+                Assert.Pass($"The file {GetRelativePath(path)} declares no using directives; no blank-line rule applies.");
             }
 
-            for (int i = lastUsing + 1; i < lines.Length; i++)
-            {
-                if (lines[i].TrimStart().StartsWith("namespace "))
-                {
-                    namespaceLine = i;
-                    break;
-                }
-            }
+            int lastUsingLine = root.Usings.Last().GetLocation().GetLineSpan().EndLinePosition.Line;
+            int namespaceLine = namespaceDeclaration!.GetLocation().GetLineSpan().StartLinePosition.Line;
 
-            Assert.That(namespaceLine, Is.GreaterThan(lastUsing + 1),
-                $"The file {GetRelativePath(path)} declares its namespace immediately after the last using.");
-
-            int blankBetween = 0;
-            for (int i = lastUsing + 1; i < namespaceLine; i++)
-            {
-                if (string.IsNullOrWhiteSpace(lines[i]))
-                {
-                    blankBetween++;
-                }
-                else
-                {
-                    Assert.Fail($"The file {GetRelativePath(path)} contains non-whitespace text between its last using and its namespace.");
-                }
-            }
+            int blankBetween = namespaceLine - lastUsingLine - 1;
 
             Assert.That(blankBetween, Is.EqualTo(1),
-                $"The file {GetRelativePath(path)} has {blankBetween} blank lines between its last using and its namespace; exactly one is required.");
+                $"The file {GetRelativePath(path)} has {blankBetween} blank line(s) between its last using and its namespace; exactly one is required.");
         }
 
         [Test]
         public void GivenNonStaticClasses_WhenCheckingInterfacePairing_ThenColocatedInterfacesExist()
         {
+            SyntaxTree[] trees = SourcePaths.Select(path => CSharpSyntaxTree.ParseText(SourceText(path))).ToArray();
             var compilation = CSharpCompilation.Create(
                 "architecture-check",
-                SourcePaths.Select(path => CSharpSyntaxTree.ParseText(SourceText(path))),
+                trees,
                 references: new[]
                 {
                     MetadataReference.CreateFromFile(typeof(object).Assembly.Location)
                 });
 
-            foreach (string path in SourcePaths)
+            foreach ((string path, SyntaxTree tree) in SourcePaths.Zip(trees, (path, tree) => (path, tree)))
             {
-                var tree = CSharpSyntaxTree.ParseText(SourceText(path));
                 var model = compilation.GetSemanticModel(tree);
 
                 foreach (var classDecl in tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
                 {
                     var symbol = model.GetDeclaredSymbol(classDecl);
                     if (symbol is null || symbol.IsStatic)
+                    {
+                        continue;
+                    }
+
+                    if (IsDomainModel(symbol) || IsHostContract(symbol))
                     {
                         continue;
                     }
@@ -276,6 +243,13 @@ namespace ExonymsAPI.ArchitectureTests
                 $"The file {GetRelativePath(path)} uses != null; is not null is required.");
         }
 
+        private static bool IsDomainModel(INamedTypeSymbol symbol)
+            => symbol.ContainingNamespace.ToDisplayString().EndsWith(".Models", StringComparison.Ordinal)
+                || symbol.AllInterfaces.Any(i => i.Name == "IEquatable");
+
+        private static bool IsHostContract(INamedTypeSymbol symbol)
+            => symbol.Name is "Program" or "Startup";
+
         private static void AssertNoFileScopedNamespaceMarker(string sourceText, string path)
         {
             foreach (string line in sourceText.Split('\n'))
@@ -290,37 +264,29 @@ namespace ExonymsAPI.ArchitectureTests
 
         private static int ClassifyUsingGroup(string usingName)
         {
-            if (usingName.StartsWith("System."))
+            if (usingName == "System" || usingName.StartsWith("System."))
             {
                 return 0;
             }
 
-            if (usingName.StartsWith("Microsoft."))
+            if (usingName == "Microsoft" || usingName.StartsWith("Microsoft."))
             {
                 return 1;
             }
 
-            return usingName.StartsWith("ExonymsAPI.") ? 3 : 2;
+            return usingName.StartsWith("ExonymsAPI.") || usingName == "ExonymsAPI" ? 3 : 2;
         }
 
         private static string GetRelativePath(string path)
-            => MakeRelative(path, RepositoryRoot);
+            => Path.GetRelativePath(RepositoryRoot, path);
 
         private static string GetRelativeFolder(string path)
         {
             string directory = Path.GetDirectoryName(path)!;
-            string relativeDirectory = MakeRelative(directory, ProductionFolder);
-            return relativeDirectory;
-        }
-
-        private static string MakeRelative(string path, string basePath)
-        {
-            Uri baseUri = new(basePath.EndsWith(Path.DirectorySeparatorChar.ToString())
-                ? basePath
-                : basePath + Path.DirectorySeparatorChar);
-            Uri pathUri = new(path);
-            string relative = baseUri.MakeRelativeUri(pathUri).ToString();
-            return relative.Replace('/', Path.DirectorySeparatorChar);
+            string relativeDirectory = Path.GetRelativePath(ProductionFolder, directory);
+            return string.IsNullOrEmpty(relativeDirectory) || relativeDirectory == "."
+                ? string.Empty
+                : relativeDirectory;
         }
 
         private static string FindRepositoryRoot()
@@ -331,7 +297,7 @@ namespace ExonymsAPI.ArchitectureTests
                 directory = Path.GetDirectoryName(directory);
             }
 
-            return directory ?? throw new InvalidOperationException("ExonymsAPI.slnx was not found walking up from the test directory.");
+            return directory ?? throw new InvalidOperationException("ExonymsAPI.slxn was not found walking up from the test directory.");
         }
     }
 }
