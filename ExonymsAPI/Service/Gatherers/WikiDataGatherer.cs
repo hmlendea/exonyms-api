@@ -24,6 +24,8 @@ namespace ExonymsAPI.Service.Gatherers
     {
         public const string DefaultNameLanguageCode = "en";
 
+        private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(60);
+
         public async Task<Location> Gather(string wikiDataId)
         {
             IEnumerable<LogInfo> logInfos =
@@ -78,7 +80,7 @@ namespace ExonymsAPI.Service.Gatherers
 
                 if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= maxRetries)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+                    await Task.Delay(GetRetryDelay(response, attempt));
                     continue;
                 }
 
@@ -153,6 +155,26 @@ namespace ExonymsAPI.Service.Gatherers
             }
 
             return location;
+        }
+
+        private static TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+        {
+            TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
+
+            if (retryAfter is null && response.Headers.RetryAfter?.Date is DateTimeOffset retryDate)
+            {
+                retryAfter = retryDate - DateTimeOffset.UtcNow;
+            }
+
+            if (retryAfter is TimeSpan delay && delay > TimeSpan.Zero)
+            {
+                return delay < MaxRetryDelay ? delay : MaxRetryDelay;
+            }
+
+            double baseDelay = Math.Pow(2, attempt);
+            double jitter = Random.Shared.NextDouble();
+
+            return TimeSpan.FromSeconds(baseDelay + jitter);
         }
     }
 }

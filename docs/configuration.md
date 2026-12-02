@@ -54,7 +54,7 @@ ASP.NET Core configuration builder applies in order; later sources override earl
 |---------|---------|-------------|
 | `NuciLoggerSettings:LogFilePath` | `logfile.log` | Path to log file (relative to working directory) |
 | `NuciLoggerSettings:IsFileOutputEnabled` | `true` | Enable file logging sink |
-| `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before returning an empty location |
+| `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before returning an empty location; each retry honours the `Retry-After` header, falling back to exponential backoff with jitter |
 
 ## Configuration Binding
 

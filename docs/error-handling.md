@@ -317,7 +317,7 @@ public async Task<string> Transliterate(string languageCode, string text)
 
 ### Current State
 
-**No retry logic** implemented for external API calls.
+`WikiDataGatherer` retries `HTTP 429 Too Many Requests` up to `WikiDataSettings.MaxRetries` times. Each retry delay is taken from the response `Retry-After` header when present (as a delta-seconds or HTTP-date value, capped at 60 seconds); otherwise the delay is exponential backoff (`2^attempt` seconds) with added jitter. After the retries are exhausted the gatherer logs a warning and returns an empty location. Other external API calls (GeoNames, transliteration) are not retried.
 
 ### Recommended Retry Strategy
 
