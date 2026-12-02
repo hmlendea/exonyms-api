@@ -65,6 +65,12 @@ Kestrel (HTTP server)
     ▼
 Middleware Pipeline (Startup.Configure)
     │
+    ├── UseNuciApiScannerProtection
+    │   ├── Resolve client IP address
+    │   ├── Reject banned IPs with 403 Forbidden
+    │   ├── Match scanner signatures (path, query, headers, client hints, user agent, hostname)
+    │   └── Ban offending IPs for 10 hours and return 403 Forbidden
+    │
     ├── UseNuciApiRequestLogging
     │   ├── Log request: method, path, query, headers, body
     │   ├── Generate/extract correlation ID

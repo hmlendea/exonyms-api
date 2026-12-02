@@ -192,9 +192,10 @@ string languageCode = Regex.Replace(sitelink.Key, @"(news|quote|source|voyage|wi
 - Transient services: HTTP clients, loggers
 
 **Middleware Pipeline**:
-1. `UseNuciApiRequestLogging` - Structured request/response logging
-2. `UseNuciApiExceptionHandling` - Standardized error responses
-3. Standard ASP.NET Core middleware (HTTPS, routing, etc.)
+1. `UseNuciApiScannerProtection` - Scanner traffic detection and temporary IP bans
+2. `UseNuciApiRequestLogging` - Structured request/response logging
+3. `UseNuciApiExceptionHandling` - Standardized error responses
+4. Standard ASP.NET Core middleware (HTTPS, routing, etc.)
 
 ## Integration Test Considerations
 
