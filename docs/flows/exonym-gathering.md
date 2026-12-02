@@ -521,10 +521,11 @@ private void SortNamesAlphabetically(Location location)
 
 | Step | Failure Mode | Behaviour |
 |------|--------------|-----------|
-| WikiData HTTP | Network/4xx/5xx | Exception → 500 |
+| WikiData HTTP | Network/4xx/5xx | Exception → 503 |
+| WikiData HTTP | 429 after retries | Exception → 503 (retryable) |
 | WikiData JSON parse | Malformed | Exception → 500 |
 | WikiData missing entity | 404/empty | Empty Location → merge continues |
-| GeoNames HTTP | Network/4xx/5xx | Exception → 500 |
+| GeoNames HTTP | Network/4xx/5xx | Exception → 503 |
 | GeoNames XML parse | Malformed | Exception → 500 |
 | Transliteration | Any error | Return original, continue |
 | Normalisation | Regex error | Exception → 500 |

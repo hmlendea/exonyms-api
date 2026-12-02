@@ -6,7 +6,7 @@
 
 #### GetTransliterationsRequest
 
-**File**: `ExonymsAPI/Client/TransliterationAPI/Requests/GetTransliterationsRequest.cs`  
+**File**: `ExonymsAPI/Client/TransliterationAPI/Requests/GetTransliterationsRequest.cs`
 **Namespace**: `ExonymsAPI.Client.TransliterationAPI.Requests`
 
 ```csharp
@@ -26,7 +26,7 @@ public class GetTransliterationsRequest
 
 #### GetTransliterationsResponse
 
-**File**: `ExonymsAPI/Client/TransliterationAPI/Responses/GetTransliterationsResponse.cs`  
+**File**: `ExonymsAPI/Client/TransliterationAPI/Responses/GetTransliterationsResponse.cs`
 **Namespace**: `ExonymsAPI.Client.TransliterationAPI.Responses`
 
 ```csharp
@@ -308,6 +308,7 @@ Add to Names with Comment: "Constructed. Based on language 'de'"
 | Condition | Exception | Logged |
 |-----------|-----------|--------|
 | HTTP non-2xx | `HttpRequestException` | Yes (Error, Failure) |
+| HTTP 429 (after retries) | `HttpRequestException` | Yes (Error, Failure) |
 | JSON parse error | `JsonReaderException` | Yes |
 | Missing entity | Returns empty Location | No (silent) |
 | Missing labels | Empty Names | No (silent) |

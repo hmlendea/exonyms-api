@@ -145,6 +145,7 @@ If persistence is added later:
 |---------|-----------|----------|
 | GeoNames HTTP error | Exception thrown, logged, propagates to controller | Retry by client |
 | WikiData HTTP error | Exception thrown, logged, propagates to controller | Retry by client |
+| WikiData HTTP 429 after retries | `HttpRequestException` thrown, logged, propagates to controller | Retry by client |
 | Transliteration API error | Returns original name (graceful degradation) | N/A (best effort) |
 | Transliteration timeout | Returns original name | N/A |
 

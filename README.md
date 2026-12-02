@@ -134,7 +134,7 @@ The subsequent settings are recognised:
 |---------|-----|------|---------|----------|-------------|
 | `TransliterationSettings` | `TransliterationApiBaseUrl` | `string` | — | Yes | Base URL of the transliteration API. |
 | `SecuritySettings` | `HmacSigningKey` | `string` | — | Yes | Secret used to sign successful responses with HMAC-SHA256. |
-| `WikiDataSettings` | `MaxRetries` | `integer` | `3` | No | Number of retries performed after a WikiData rate-limit response before an empty location is returned. |
+| `WikiDataSettings` | `MaxRetries` | `integer` | `3` | No | Number of retries performed after a WikiData rate-limit response before the failure is surfaced as a service-dependency error. |
 | `NuciLoggerSettings` | `LogFilePath` | `string` | `logfile.log` | No | Path for the log file. |
 | `NuciLoggerSettings` | `IsFileOutputEnabled` | `boolean` | `true` | No | Enables file logging. |
 

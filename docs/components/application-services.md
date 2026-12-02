@@ -2,8 +2,8 @@
 
 ## ExonymsService
 
-**File**: `ExonymsAPI/Service/ExonymsService.cs`  
-**Namespace**: `ExonymsAPI.Service`  
+**File**: `ExonymsAPI/Service/ExonymsService.cs`
+**Namespace**: `ExonymsAPI.Service`
 **Interface**: `IExonymsService`
 
 ### Purpose
@@ -220,7 +220,7 @@ Single-method interface for testability and decoupling.
 
 ## NameNormaliser
 
-**File**: `ExonymsAPI/Service/Processors/NameNormaliser.cs`  
+**File**: `ExonymsAPI/Service/Processors/NameNormaliser.cs`
 **Interface**: `INameNormaliser`
 
 ### Purpose
@@ -285,7 +285,7 @@ public string Normalise(string languageCode, string name)
 
 ## NameConstructor
 
-**File**: `ExonymsAPI/Service/Processors/NameConstructor.cs`  
+**File**: `ExonymsAPI/Service/Processors/NameConstructor.cs`
 **Interface**: `INameConstructor`
 
 ### Purpose
@@ -444,6 +444,7 @@ private async Task<Location> FetchLocation(string wikiDataId)
 #### Error Handling
 
 - HTTP non-success → `HttpRequestException`
+- HTTP 429 after exhausting retries → `HttpRequestException` (surfaced as `503`)
 - JSON parsing errors → exception
 - Missing entity → empty Location (no exception)
 - All exceptions logged with `OperationStatus.Failure` then rethrown
@@ -462,7 +463,7 @@ private async Task<Location> FetchLocation(string wikiDataId)
 
 ## TransliterationApiClient
 
-**File**: `ExonymsAPI/Client/TransliterationAPI/TransliterationApiClient.cs`  
+**File**: `ExonymsAPI/Client/TransliterationAPI/TransliterationApiClient.cs`
 **Interface**: `ITransliterationApiClient`
 
 ### Purpose
@@ -486,9 +487,9 @@ public async Task<string> Transliterate(string languageCode, string name)
 
 ### Supported Languages (68)
 
-Cyrillic: `ru`, `uk`, `be`, `bg`, `mk`, `sr-ec`, `kk`, `ky`, `mn`, `tg-cyrl`, `tt-cyrl`, `cv`, `ba`, `os`, `udm`  
-Arabic: `ar`, `ary`, `arz`  
-Other: `el`, `grc`, `grc-dor`, `he`, `hi`, `hy`, `hyw`, `ja`, `ka`, `ko`, `th`, `zh`, `zh-hans`, `bn`, `gu`, `kn`, `ml`, `mr`, `ta`, `te`, `sa`, `iu`, `cop`, `cu`, `sh`, `si`  
+Cyrillic: `ru`, `uk`, `be`, `bg`, `mk`, `sr-ec`, `kk`, `ky`, `mn`, `tg-cyrl`, `tt-cyrl`, `cv`, `ba`, `os`, `udm`
+Arabic: `ar`, `ary`, `arz`
+Other: `el`, `grc`, `grc-dor`, `he`, `hi`, `hy`, `hyw`, `ja`, `ka`, `ko`, `th`, `zh`, `zh-hans`, `bn`, `gu`, `kn`, `ml`, `mr`, `ta`, `te`, `sa`, `iu`, `cop`, `cu`, `sh`, `si`
 Latin with diacritics: `ab`, `ady`, `ba`, `cv`, `sh`, `sr`
 
 ### Error Handling

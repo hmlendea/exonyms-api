@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -78,7 +79,7 @@ namespace ExonymsAPI.Service.Gatherers
                 attempt++;
                 response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
 
-                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= maxRetries)
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt <= maxRetries)
                 {
                     await Task.Delay(GetRetryDelay(response, attempt));
                     continue;
@@ -87,13 +88,17 @@ namespace ExonymsAPI.Service.Gatherers
                 break;
             }
 
-            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 logger.Warn(
                     MyOperation.GatherWikiDataExonyms,
-                    $"WikiData rate-limited after {maxRetries} retries; returning empty location.");
+                    $"WikiData rate-limited after {maxRetries} retries.",
+                    new LogInfo(MyLogInfoKey.WikiDataId, wikiDataId));
 
-                return location;
+                throw new HttpRequestException(
+                    $"WikiData rate-limited the request for '{wikiDataId}' after {maxRetries} retries.",
+                    null,
+                    HttpStatusCode.TooManyRequests);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -168,7 +173,12 @@ namespace ExonymsAPI.Service.Gatherers
 
             if (retryAfter is TimeSpan delay && delay > TimeSpan.Zero)
             {
-                return delay < MaxRetryDelay ? delay : MaxRetryDelay;
+                if (delay < MaxRetryDelay)
+                {
+                    return delay;
+                }
+
+                return MaxRetryDelay;
             }
 
             double baseDelay = Math.Pow(2, attempt);
