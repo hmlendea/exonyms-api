@@ -7,9 +7,9 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 using NuciLog.Core;
-using NuciWeb.HTTP;
 
 using ExonymsAPI.Client.TransliterationAPI;
+using ExonymsAPI.Client.WikiData;
 using ExonymsAPI.Configuration;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Models;
@@ -20,6 +20,7 @@ namespace ExonymsAPI.Service.Gatherers
     public sealed class WikiDataGatherer(
         INameNormaliser nameNormaliser,
         ITransliterationApiClient transliterationApiClient,
+        IWikiDataClient wikiDataClient,
         WikiDataSettings wikiDataSettings,
         ILogger logger) : IWikiDataGatherer
     {
@@ -68,8 +69,6 @@ namespace ExonymsAPI.Service.Gatherers
         {
             Location location = new();
 
-            using HttpClient client = HttpClientCreator.Create();
-
             int maxRetries = wikiDataSettings.MaxRetries;
             int attempt = 0;
             HttpResponseMessage response;
@@ -77,7 +76,7 @@ namespace ExonymsAPI.Service.Gatherers
             for (;;)
             {
                 attempt++;
-                response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
+                response = await wikiDataClient.SendAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
 
                 if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt <= maxRetries)
                 {

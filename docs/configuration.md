@@ -55,6 +55,7 @@ ASP.NET Core configuration builder applies in order; later sources override earl
 | `NuciLoggerSettings:LogFilePath` | `logfile.log` | Path to log file (relative to working directory) |
 | `NuciLoggerSettings:IsFileOutputEnabled` | `true` | Enable file logging sink |
 | `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before the failure is surfaced; each retry honours the `Retry-After` header, falling back to exponential backoff with jitter |
+| `WikiDataSettings:RequestsPerSecond` | `1` | Maximum outbound WikiData requests per second, enforced across the process by the shared `WikiDataClient` throttle (values `<= 0` disable throttling) |
 
 ## Configuration Binding
 

@@ -29,7 +29,8 @@ Kestrel Server
 | `NameNormaliser` | Singleton | Thread-safe (stateless) |
 | `NameConstructor` | Singleton | Thread-safe (stateless) |
 | `GeoNamesGatherer` | Singleton | Not thread-safe (HttpClient per call) |
-| `WikiDataGatherer` | Singleton | Not thread-safe (HttpClient per call) |
+| `WikiDataGatherer` | Singleton | Thread-safe (delegates to shared throttled client) |
+| `WikiDataClient` | Singleton | Thread-safe (serialised by semaphore) |
 | `TransliterationApiClient` | Transient | Thread-safe (stateless) |
 | `NuciApiClient` | Transient | Thread-safe (stateless) |
 | `NuciLogger` | Transient | Thread-safe (stateless) |
@@ -69,9 +70,15 @@ Kestrel Server
 
 **WikiDataGatherer**:
 - Singleton: shared across all requests
-- Creates new `HttpClient` per `Gather()` call
-- No shared mutable state between calls
+- Delegates HTTP to the singleton `WikiDataClient`
+- No shared mutable state of its own
 - **Safe in practice**: each call is independent
+
+**WikiDataClient**:
+- Singleton: shared across all requests
+- Holds one `HttpClient`, a `SemaphoreSlim` gate and the last-request timestamp
+- Serialises requests and spaces them by `WikiDataSettings.RequestsPerSecond`
+- **Thread-safe**: concurrent callers wait on the gate
 
 ## Concurrency Patterns
 
@@ -88,7 +95,7 @@ Multiple HTTP Requests
 
 Each request:
 1. Creates its own `Location` object
-2. Calls gatherers (which create their own `HttpClient`)
+2. Calls gatherers (GeoNames creates an `HttpClient`; WikiData uses the shared throttled client)
 3. Processes names independently
 4. Returns response
 
@@ -101,15 +108,19 @@ Each request:
 // In GeoNamesGatherer
 private readonly HttpClient httpClient = new HttpClient();
 
-// In WikiDataGatherer
-private readonly HttpClient httpClient = new HttpClient();
+// In WikiDataClient (singleton, injected into WikiDataGatherer)
+private readonly HttpClient httpClient = HttpClientCreator.Create();
+private readonly SemaphoreSlim throttleGate = new(1, 1);
 ```
 
-**Issues**:
-- `HttpClient` instances are not disposed (memory leak over time)
-- No connection pooling
-- No retry policies
-- No circuit breaker
+**Notes**:
+- WikiData traffic goes through a single shared `HttpClient`, serialised by a `SemaphoreSlim` and spaced by `WikiDataSettings.RequestsPerSecond`
+- GeoNames still creates a `new HttpClient()` per call
+- `HttpClientCreator` supplies a browser user agent; the client is never disposed
+
+**Remaining Issues**:
+- GeoNames `HttpClient` instances are not disposed
+- GeoNames has no connection pooling or retry policy
 
 **Recommendation**: Use `IHttpClientFactory` for proper lifecycle management.
 
@@ -216,9 +227,9 @@ await Task.WhenAll(wikiDataTask, geoNamesTask);
 
 ### Connection Pooling
 
-**Current**: No connection pooling (new `HttpClient` per gatherer)
+**Current**: WikiData uses a shared singleton `HttpClient` behind an outbound throttle; GeoNames still creates a `new HttpClient` per call.
 
-**Recommendation**: Use `IHttpClientFactory` with named/typed clients.
+**Recommendation**: Adopt `IHttpClientFactory` for GeoNames as well (named/typed clients).
 
 ## Scalability
 

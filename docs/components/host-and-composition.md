@@ -156,6 +156,7 @@ public static IServiceCollection AddCustomServices(
     .AddSingleton<INameConstructor, NameConstructor>()
     .AddSingleton<IGeoNamesGatherer, GeoNamesGatherer>()
     .AddSingleton<IWikiDataGatherer, WikiDataGatherer>()
+    .AddSingleton<IWikiDataClient, WikiDataClient>()
     .AddTransient<ITransliterationApiClient, TransliterationApiClient>()
     .AddTransient<INuciApiClient>(provider =>
         new NuciApiClient(provider.GetRequiredService<TransliterationSettings>().TransliterationApiBaseUrl))
@@ -171,6 +172,7 @@ public static IServiceCollection AddCustomServices(
 | `INameConstructor` | Singleton | Readonly transformation dictionary |
 | `IGeoNamesGatherer` | Singleton | Stateless, usernames `readonly` |
 | `IWikiDataGatherer` | Singleton | Stateless |
+| `IWikiDataClient` | Singleton | Shared throttled `HttpClient` and rate gate |
 | `ITransliterationApiClient` | Transient | Wraps `NuciApiClient` (transient) |
 | `INuciApiClient` | Transient | `HttpClient` per instance (via factory) |
 | `ILogger` | Transient | `NuciLogger` per scope |
@@ -199,6 +201,7 @@ IServiceCollection
 │       │   │       └── INuciApiClient (Transient) → NuciApiClient
 │       │   ├── IWikiDataGatherer (Singleton) → WikiDataGatherer
 │       │   │   ├── INameNormaliser (Singleton) → NameNormaliser
+│       │   │   ├── IWikiDataClient (Singleton) → WikiDataClient
 │       │   │   └── ITransliterationApiClient (Transient) → TransliterationApiClient
 │       │   ├── INameConstructor (Singleton) → NameConstructor
 │       │   ├── INameNormaliser (Singleton) → NameNormaliser

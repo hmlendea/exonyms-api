@@ -74,6 +74,7 @@ ExonymsAPI (host)
 - **Parameters**: Entity ID in path (`Q123`)
 - **Response**: `entities.{id}.labels` + `entities.{id}.sitelinks`
 - **Rate limit**: Public API, generous limits
+- **Transport**: Shared singleton `WikiDataClient` with a process-wide throttle (`WikiDataSettings.RequestsPerSecond`, default 1/s)
 - **No authentication required**
 
 ### Transliteration API

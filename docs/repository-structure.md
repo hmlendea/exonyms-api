@@ -25,13 +25,16 @@ exonyms-api/
 │   │   └── Responses/
 │   │       └── GetExonymsResponse.cs       # Response model
 │   ├── Client/
-│   │   └── TransliterationAPI/
-│   │       ├── ITransliterationApiClient.cs
-│   │       ├── TransliterationApiClient.cs
-│   │       ├── Requests/
-│   │       │   └── GetTransliterationsRequest.cs
-│   │       └── Responses/
-│   │           └── GetTransliterationsResponse.cs
+│   │   ├── TransliterationAPI/
+│   │   │   ├── ITransliterationApiClient.cs
+│   │   │   ├── TransliterationApiClient.cs
+│   │   │   ├── Requests/
+│   │   │   │   └── GetTransliterationsRequest.cs
+│   │   │   └── Responses/
+│   │   │       └── GetTransliterationsResponse.cs
+│   │   └── WikiData/
+│   │       ├── IWikiDataClient.cs
+│   │       └── WikiDataClient.cs
 │   ├── Configuration/
 │   │   ├── SecuritySettings.cs
 │   │   └── TransliterationSettings.cs

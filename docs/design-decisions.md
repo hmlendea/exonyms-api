@@ -118,7 +118,7 @@
 
 **Rationale**:
 - Stateless implementations (no per-request state)
-- HttpClient created per-call internally (GeoNamesGatherer, WikiDataGatherer)
+- HttpClient created per-call internally in GeoNamesGatherer; WikiData traffic goes through the shared singleton `WikiDataClient` (throttled)
 - TransliterationApiClient is transient (wraps NuciApiClient)
 
 **Trade-offs**:

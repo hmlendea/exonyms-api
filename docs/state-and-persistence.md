@@ -12,7 +12,8 @@ The Exonyms API is **stateless** by design. No in-process state is maintained be
 |-----------|-------|----------|
 | `ExonymsService.Gather()` | Local `Location` object, intermediate collections | Request scope |
 | `GeoNamesGatherer.FetchLocation()` | `HttpClient`, XML parsing intermediates | Method scope |
-| `WikiDataGatherer.FetchLocation()` | `HttpClient`, JSON parsing intermediates | Method scope |
+| `WikiDataGatherer.FetchLocation()` | JSON parsing intermediates | Method scope |
+| `WikiDataClient.SendAsync()` | `HttpClient`, throttle gate, last-request timestamp | Singleton |
 | `TransliterationApiClient.Transliterate()` | `NuciApiClient`, request/response objects | Method scope |
 
 ### Singleton Service State
@@ -24,6 +25,7 @@ The following services are registered as singletons but hold **no mutable state*
 | `ExonymsService` | `IExonymsService` | None (stateless orchestration) |
 | `GeoNamesGatherer` | `IGeoNamesGatherer` | None (usernames `readonly`) |
 | `WikiDataGatherer` | `IWikiDataGatherer` | None |
+| `WikiDataClient` | `IWikiDataClient` | `HttpClient`, `SemaphoreSlim` gate, last-request timestamp (thread-safe) |
 | `NameNormaliser` | `INameNormaliser` | None (pure functions) |
 | `NameConstructor` | `INameConstructor` | None (readonly transformation dictionary) |
 
@@ -135,7 +137,7 @@ If persistence is added later:
 - **Request handling**: Thread-per-request (Kestrel default)
 - **Async/await**: Used throughout for I/O (HTTP, logging)
 - **No shared mutable state**: No locks, no concurrent collections needed
-- **HttpClient**: Created per-call in gatherers (short-lived), or via `HttpClientCreator` (pooled)
+- **HttpClient**: WikiData uses a shared singleton client behind a throttle; GeoNames creates one per call
 
 ## Failure State
 
