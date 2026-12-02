@@ -322,10 +322,10 @@ flowchart LR
 
 Runs on every push and pull request to `master`:
 - Checks out the repository
-- Installs .NET 10
+- Derives the .NET version from the project's declared target framework and installs it
 - Restores dependencies
 - Builds the solution
-- Runs unit tests
+- Runs the tests
 
 ### Security Scanning Pipeline
 

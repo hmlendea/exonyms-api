@@ -49,33 +49,48 @@ publish/
 **File**: `.github/workflows/dotnet.yml`
 
 ```yaml
-name: .NET CI
+name: .NET
 
 on:
   push:
-    branches: [main, develop]
+    branches: [ master ]
   pull_request:
-    branches: [main, develop]
+    branches: [ master ]
 
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+    - name: Determine the .NET version
+      id: dotnet
+      run: |
+        TARGET_FRAMEWORK="$(sed -n 's|.*<TargetFramework>\(.*\)</TargetFramework>.*|\1|p' ExonymsAPI/ExonymsAPI.csproj | head -n 1)"
 
-      - name: Restore
-        run: dotnet restore ExonymsAPI.sln
+        if [[ -z "${TARGET_FRAMEWORK}" ]]; then
+          echo 'ERROR: Could not determine the target framework from ExonymsAPI/ExonymsAPI.csproj.' >&2
+          exit 1
+        fi
 
-      - name: Build
-        run: dotnet build ExonymsAPI.sln --configuration Release --no-restore
+        DOTNET_VERSION="${TARGET_FRAMEWORK#net}"
+        echo "version=${DOTNET_VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Test
-        run: dotnet test ExonymsAPI.sln --configuration Release --no-build --verbosity normal
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ steps.dotnet.outputs.version }}.x
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build
+      run: dotnet build --no-restore
+
+    - name: Test
+      run: dotnet test --no-build --verbosity normal
 ```
 
 **File**: `.github/workflows/security.yml`
@@ -129,11 +144,12 @@ jobs:
 
 | Stage | Command | Purpose |
 |-------|---------|---------|
-| Checkout | `actions/checkout@v4` | Get source code |
-| Setup .NET | `actions/setup-dotnet@v4` | Install .NET SDK |
+| Checkout | `actions/checkout@v7` | Get source code |
+| Determine the .NET version | `sed` on `ExonymsAPI/ExonymsAPI.csproj` | Derive the SDK version from the declared `TargetFramework` |
+| Setup .NET | `actions/setup-dotnet@v5` | Install .NET SDK |
 | Restore | `dotnet restore` | Download NuGet packages |
-| Build | `dotnet build` | Compile solution |
-| Test | `dotnet test` | Run unit tests |
+| Build | `dotnet build --no-restore` | Compile solution |
+| Test | `dotnet test --no-build` | Run unit tests |
 
 ### Security Scan Stages
 
