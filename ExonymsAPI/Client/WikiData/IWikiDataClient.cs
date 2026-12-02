@@ -4,15 +4,17 @@ using System.Threading.Tasks;
 namespace ExonymsAPI.Client.WikiData
 {
     /// <summary>
-    /// Sends outbound requests to the WikiData API through a shared, throttled transport.
+    /// Sends outbound requests to the WikiData API through a shared, throttled, cached transport.
     /// </summary>
     public interface IWikiDataClient
     {
         /// <summary>
-        /// Sends a GET request to the specified WikiData URI, respecting the configured outbound rate.
+        /// Retrieves the raw JSON entity document for the specified WikiData identifier.
+        /// Responses are cached in memory and revalidated with the origin using the stored
+        /// entity tag, so unchanged entities are served from cache without a body transfer.
         /// </summary>
-        /// <param name="requestUri">The absolute WikiData request URI.</param>
-        /// <returns>The HTTP response message.</returns>
-        Task<HttpResponseMessage> SendAsync(string requestUri);
+        /// <param name="wikiDataId">The WikiData entity identifier, for example <c>Q42</c>.</param>
+        /// <returns>The entity document JSON.</returns>
+        Task<string> GetEntityJsonAsync(string wikiDataId);
     }
 }

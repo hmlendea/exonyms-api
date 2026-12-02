@@ -13,7 +13,7 @@ The Exonyms API is **stateless** by design. No in-process state is maintained be
 | `ExonymsService.Gather()` | Local `Location` object, intermediate collections | Request scope |
 | `GeoNamesGatherer.FetchLocation()` | `HttpClient`, XML parsing intermediates | Method scope |
 | `WikiDataGatherer.FetchLocation()` | JSON parsing intermediates | Method scope |
-| `WikiDataClient.SendAsync()` | `HttpClient`, throttle gate, last-request timestamp | Singleton |
+| `WikiDataClient.SendAsync()` | One `HttpClient`, throttle gate, last-request timestamp, entity cache | Singleton |
 | `TransliterationApiClient.Transliterate()` | `NuciApiClient`, request/response objects | Method scope |
 
 ### Singleton Service State
@@ -25,7 +25,7 @@ The following services are registered as singletons but hold **no mutable state*
 | `ExonymsService` | `IExonymsService` | None (stateless orchestration) |
 | `GeoNamesGatherer` | `IGeoNamesGatherer` | None (usernames `readonly`) |
 | `WikiDataGatherer` | `IWikiDataGatherer` | None |
-| `WikiDataClient` | `IWikiDataClient` | `HttpClient`, `SemaphoreSlim` gate, last-request timestamp (thread-safe) |
+| `WikiDataClient` | `IWikiDataClient` | `HttpClient`, `SemaphoreSlim` gate, last-request timestamp, entity cache (thread-safe) |
 | `NameNormaliser` | `INameNormaliser` | None (pure functions) |
 | `NameConstructor` | `INameConstructor` | None (readonly transformation dictionary) |
 
@@ -96,7 +96,7 @@ The following services are registered as singletons but hold **no mutable state*
 
 ## Caching Strategy
 
-### Current: No Caching
+### Current: WikiData Entity Caching
 
 Every request:
 1. Calls GeoNames (if `geoNamesId` provided)
@@ -104,16 +104,27 @@ Every request:
 3. Calls Transliteration API for each non-Latin name
 4. Processes and returns result
 
+WikiData entity documents are served from the in-memory cache described below; GeoNames, transliteration and the full response are not cached.
+
+### Caching
+
+The `WikiDataClient` singleton keeps an in-memory entity cache as `ConcurrentDictionary<string, WikiDataEntityCacheEntry>`:
+
+| Region | Key | Value | Lifetime |
+|--------|-----|-------|----------|
+| WikiData entity cache | Entity identifier (`Q123`) | Document JSON, entity tag, stored-at timestamp | Until expiry (`WikiDataSettings.CacheDurationSeconds`, default 24h); retained for revalidation afterwards |
+
+A cache entry older than the configured duration is revalidated with an `If-None-Match` request; `304 Not Modified` refreshes the timestamp without transferring the body, while a changed entity replaces the entry.
+
 ### Potential Caching Opportunities (Not Implemented)
 
 | Cache Level | Key | TTL | Invalidation |
 |-------------|-----|-----|--------------|
 | GeoNames response | `geonames:{id}` | 24h | Manual / cache expiry |
-| WikiData response | `wikidata:{id}` | 24h | Manual / cache expiry |
 | Transliteration | `translit:{lang}:{text}` | 30d | Manual / cache expiry |
 | Full response | `exonyms:{geoNamesId}:{wikiDataId}` | 1h | Manual / cache expiry |
 
-**Rationale for no caching**: Low expected traffic, data freshness priority, simplicity.
+**Rationale for the remaining gaps**: Low expected traffic, data freshness priority, simplicity.
 
 ## Migration Considerations
 
@@ -159,7 +170,7 @@ If persistence is added later:
 | Invalid transliteration URL | `NuciApiClient` throws on first use |
 | Malformed external response | Parsing exception, logged, propagates |
 
-No circuit breaker, retry policy, or fallback cache implemented.
+No circuit breaker or fallback cache implemented beyond the WikiData entity cache described above.
 
 ## Scaling Considerations
 
@@ -171,7 +182,7 @@ No circuit breaker, retry policy, or fallback cache implemented.
 
 ### Resource Usage
 
-- **Memory**: Low (no caching, small object graphs)
+- **Memory**: Low (small object graphs plus the WikiData entity cache)
 - **CPU**: Moderate (regex normalisation, transliteration calls)
 - **Network**: 2-3 external HTTP calls per request
 - **Thread pool**: Standard ASP.NET Core scaling

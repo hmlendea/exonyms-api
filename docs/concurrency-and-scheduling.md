@@ -76,9 +76,10 @@ Kestrel Server
 
 **WikiDataClient**:
 - Singleton: shared across all requests
-- Holds one `HttpClient`, a `SemaphoreSlim` gate and the last-request timestamp
+- Holds one `HttpClient`, a `SemaphoreSlim` gate, the last-request timestamp and an entity cache
 - Serialises requests and spaces them by `WikiDataSettings.RequestsPerSecond`
-- **Thread-safe**: concurrent callers wait on the gate
+- Serves entity documents from the in-memory cache and revalidates stale entries with `If-None-Match`
+- **Thread-safe**: concurrent callers wait on the gate; the cache is a `ConcurrentDictionary`
 
 ## Concurrency Patterns
 

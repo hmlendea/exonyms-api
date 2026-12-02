@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -10,7 +8,6 @@ using NuciLog.Core;
 
 using ExonymsAPI.Client.TransliterationAPI;
 using ExonymsAPI.Client.WikiData;
-using ExonymsAPI.Configuration;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Models;
 using ExonymsAPI.Service.Processors;
@@ -21,12 +18,9 @@ namespace ExonymsAPI.Service.Gatherers
         INameNormaliser nameNormaliser,
         ITransliterationApiClient transliterationApiClient,
         IWikiDataClient wikiDataClient,
-        WikiDataSettings wikiDataSettings,
         ILogger logger) : IWikiDataGatherer
     {
         public const string DefaultNameLanguageCode = "en";
-
-        private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(60);
 
         public async Task<Location> Gather(string wikiDataId)
         {
@@ -69,43 +63,7 @@ namespace ExonymsAPI.Service.Gatherers
         {
             Location location = new();
 
-            int maxRetries = wikiDataSettings.MaxRetries;
-            int attempt = 0;
-            HttpResponseMessage response;
-
-            for (;;)
-            {
-                attempt++;
-                response = await wikiDataClient.SendAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
-
-                if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt <= maxRetries)
-                {
-                    await Task.Delay(GetRetryDelay(response, attempt));
-                    continue;
-                }
-
-                break;
-            }
-
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                logger.Warn(
-                    MyOperation.GatherWikiDataExonyms,
-                    $"WikiData rate-limited after {maxRetries} retries.",
-                    new LogInfo(MyLogInfoKey.WikiDataId, wikiDataId));
-
-                throw new HttpRequestException(
-                    $"WikiData rate-limited the request for '{wikiDataId}' after {maxRetries} retries.",
-                    null,
-                    HttpStatusCode.TooManyRequests);
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new HttpRequestException($"Failed to retrieve the WikiData entry for '{wikiDataId}': {response.StatusCode}");
-            }
-
-            string json = await response.Content.ReadAsStringAsync();
+            string json = await wikiDataClient.GetEntityJsonAsync(wikiDataId);
 
             JsonNode data = JsonNode.Parse(json);
             JsonObject entities = data["entities"].AsObject();
@@ -159,31 +117,6 @@ namespace ExonymsAPI.Service.Gatherers
             }
 
             return location;
-        }
-
-        private static TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
-        {
-            TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
-
-            if (retryAfter is null && response.Headers.RetryAfter?.Date is DateTimeOffset retryDate)
-            {
-                retryAfter = retryDate - DateTimeOffset.UtcNow;
-            }
-
-            if (retryAfter is TimeSpan delay && delay > TimeSpan.Zero)
-            {
-                if (delay < MaxRetryDelay)
-                {
-                    return delay;
-                }
-
-                return MaxRetryDelay;
-            }
-
-            double baseDelay = Math.Pow(2, attempt);
-            double jitter = Random.Shared.NextDouble();
-
-            return TimeSpan.FromSeconds(baseDelay + jitter);
         }
     }
 }

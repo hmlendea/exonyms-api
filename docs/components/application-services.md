@@ -456,7 +456,7 @@ private async Task<Location> FetchLocation(string wikiDataId)
 | Protocol | HTTP GET | HTTP GET |
 | Format | XML (LINQ to XML) | JSON (Newtonsoft.Json) |
 | Auth | Username (query) | None |
-| Client | `new HttpClient()` per call | `IWikiDataClient` (singleton, throttled) |
+| Client | `new HttpClient()` per call | `IWikiDataClient` (singleton, throttled, cached) |
 | Transliteration | Per alternate name | Per label + sitelink |
 | Normalisation | Per alternate name | Per label + sitelink |
 | Logging | `MyOperation.GatherGeoNamesExonyms` | `MyOperation.GatherWikiDataExonyms` |

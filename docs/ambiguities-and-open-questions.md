@@ -111,15 +111,14 @@ Location exonyms = exonymsService.Gather(...).Result;
 2. Is this causing thread pool starvation?
 3. What is the impact under load?
 
-### No Caching
+### Caching
 
-**Issue**: Every request hits external APIs with no caching.
+**Issue**: WikiData entity documents are cached, but GeoNames and transliteration responses are not.
 
 **Questions**:
-1. Is this intentional?
-2. What is the expected QPS?
-3. What are the external API rate limits?
-4. Should we add caching (Redis, in-memory)?
+1. What is the expected QPS?
+2. What are the external API rate limits?
+3. Should remaining sources use caching (Redis, in-memory)?
 
 ## Configuration Ambiguities
 
@@ -264,7 +263,7 @@ Location exonyms = exonymsService.Gather(...).Result;
 | 2026-10-08 | Use WikiData + GeoNames | Complementary data sources | Implemented |
 | 2026-10-08 | WikiData precedence | Higher quality labels | Implemented |
 | 2026-10-08 | HMAC signing | Response integrity | Implemented |
-| 2026-10-08 | No caching | Simplicity, freshness | Implemented |
+| 2026-10-08 | No caching | Simplicity, freshness | Superseded |
 | 2026-10-08 | Singleton services | Stateless, shared config | Implemented |
 | 2026-10-08 | Hardcoded GeoNames usernames | Quick setup | **Needs Fix** |
 

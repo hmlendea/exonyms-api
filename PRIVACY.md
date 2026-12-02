@@ -61,7 +61,7 @@ The application processes the data described above for these verified functions:
 ## 🗄️ Storage, Retention, and Deletion
 
 - **No persistent storage**: The application does not persist any data. All data is processed in memory and discarded after the response is returned.
-- **No caching**: There is no in-process or external cache. Each request fetches data fresh from external sources.
+- **In-memory WikiData cache**: WikiData entity documents are cached in memory for operational efficiency and revalidated with entity tags; the cache is not persisted and is discarded when the process stops.
 - **Logs**: Any server logs are retained according to the instance operator's configuration. The project does not control log retention.
 - **Backups**: No backups are created by the application.
 

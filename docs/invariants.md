@@ -218,7 +218,6 @@ Invariants are conditions that must always hold true in the Exonyms API. They de
 |-----------|-----------|------------|
 | Thread safety | `HttpClient` not disposed | Use `IHttpClientFactory` |
 | Async | `.Result` blocking | Replace with `await` |
-| Caching | No server-side caching | Add caching layer |
 | Circuit breaker | No circuit breaker | Implement circuit breaker |
 
 ### Future Violations

@@ -12,9 +12,22 @@
 **Trade-offs**:
 - Two external dependencies increase failure surface
 - Merge logic adds complexity (duplicate handling, precedence rules)
-- No caching means repeated requests hit external APIs
+- WikiData entity documents are cached in memory and revalidated with entity tags; other sources still hit external APIs on every request
 
-## 2. On-Demand Processing (No Caching)
+## 2. WikiData Entity Caching with ETag Revalidation
+
+**Decision**: Cache WikiData entity documents in the shared singleton client and revalidate stale entries with `If-None-Match`.
+
+**Rationale**:
+- Labels and sitelinks rarely change, so most revalidations return `304 Not Modified`
+- Reduces outbound WikiData traffic and rate-limit exposure
+- Entity tags keep cached data fresh without paying the body-transfer cost
+
+**Trade-offs**:
+- Adds a small amount of in-memory state to an otherwise stateless service
+- Cache is per-process (not shared across instances)
+
+## 3. On-Demand Processing for Other Sources
 
 **Decision**: Every request fetches fresh data from external sources.
 

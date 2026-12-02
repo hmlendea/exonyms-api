@@ -321,7 +321,7 @@ Unhandled exceptions are caught by `NuciApiExceptionHandling` middleware:
 
 ## Caching
 
-**No server-side caching**. Every request executes the full pipeline.
+**No server-side response caching**. Every request executes the full pipeline, although WikiData entity documents are cached in memory by the shared `WikiDataClient` for `WikiDataSettings.CacheDurationSeconds` and revalidated with an `If-None-Match` request thereafter.
 
 ### Recommended Client Caching
 
