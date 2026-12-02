@@ -193,7 +193,7 @@ dotnet test --filter "Category=Unit"
 
 ```yaml
 - name: Test
-  run: dotnet test --no-restore --verbosity normal
+  run: dotnet test --no-build --verbosity normal
 ```
 
 Tests run as part of CI pipeline on every push and pull request.
@@ -485,11 +485,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - Checkout
+      - Determine the .NET version
       - Setup .NET
       - Restore
       - Build
       - Test
-      - (Optional) Publish
 ```
 
 ### Quality Gates
