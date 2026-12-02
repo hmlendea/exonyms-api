@@ -17,7 +17,7 @@ Kestrel Server
     │
     └── Request Processing
         ├── Middleware pipeline (synchronous per request)
-        ├── Controller action (synchronous, blocking .Result)
+        ├── Controller action (asynchronous, awaited service call)
         └── Service layer (async/await)
 ```
 
@@ -127,19 +127,10 @@ private readonly SemaphoreSlim throttleGate = new(1, 1);
 
 ### Blocking Calls
 
-**Current Implementation**:
+**Resolved**: The controller action is now asynchronous and awaits the service call directly, so no blocking `.Result` call remains in the request path.
+
 ```csharp
 // In ExonymsController
-Location exonyms = exonymsService.Gather(request.GeoNamesId, request.WikiDataId).Result;
-```
-
-**Issues**:
-- `.Result` blocks the request thread
-- Can cause thread pool starvation under load
-- Potential deadlock in certain contexts
-
-**Recommendation**: Use `await` instead of `.Result`:
-```csharp
 Location exonyms = await exonymsService.Gather(request.GeoNamesId, request.WikiDataId);
 ```
 
@@ -173,7 +164,7 @@ public async Task<Location> Gather(int? geoNamesId, string wikiDataId)
 // Gatherers
 public async Task<Location> Gather(string wikiDataId)
 {
-    string json = await httpClient.GetStringAsync(url);
+    string json = await wikiDataClient.GetEntityJsonAsync(wikiDataId);
     // ...
 }
 ```
@@ -183,18 +174,18 @@ public async Task<Location> Gather(string wikiDataId)
 ```
 Controller.Get()
     │
-    ├── .Result (blocking)
+    ├── await ProcessRequest(...)
     │
     ▼
 ExonymsService.Gather()
     │
     ├── await WikiDataGatherer.Gather()
-    │   ├── await HttpClient.GetStringAsync()
+    │   ├── await WikiDataClient.GetEntityJsonAsync()
     │   ├── await TransliterationApiClient.Transliterate() (per name)
     │   └── await NameNormaliser.Normalise() (per name)
     │
     ├── await GeoNamesGatherer.Gather()
-    │   ├── await HttpClient.GetStringAsync()
+    │   ├── await WikiDataClient.GetEntityJsonAsync()
     │   ├── await TransliterationApiClient.Transliterate() (per name)
     │   └── await NameNormaliser.Normalise() (per name)
     │
@@ -253,8 +244,7 @@ await Task.WhenAll(wikiDataTask, geoNamesTask);
 
 **Bottlenecks**:
 1. External API calls (WikiData, GeoNames, Transliteration)
-2. Blocking `.Result` calls
-3. `HttpClient` creation per request
+2. `HttpClient` creation per request for GeoNames
 
 **Metrics to Monitor**:
 - Request latency
@@ -302,21 +292,7 @@ public async Task Gather_ConcurrentRequests_ReturnsCorrectResults()
 
 ## Deadlock Prevention
 
-### Current Risk
-
-```csharp
-// Controller uses .Result which can deadlock
-Location exonyms = exonymsService.Gather(...).Result;
-```
-
-**Risk**: In ASP.NET Core, `.Result` can cause deadlocks if the async method doesn't complete synchronously.
-
-**Mitigation**: The current code works because:
-- `HttpClient.GetStringAsync()` completes asynchronously
-- The thread pool can handle the blocking
-- No `SynchronizationContext` in ASP.NET Core (unlike ASP.NET)
-
-**Recommendation**: Use `await` to eliminate risk entirely.
+The controller action awaits `ExonymsService.Gather()` directly. The request path has no synchronous wait on that task.
 
 ## Memory Management
 
@@ -358,16 +334,14 @@ Location exonyms = exonymsService.Gather(...).Result;
 
 **Bottlenecks**:
 1. External API calls (300-800ms per request)
-2. Blocking `.Result` calls
-3. `HttpClient` creation overhead
+2. GeoNames `HttpClient` creation overhead
 
 ## Recommendations
 
 ### Immediate
 
-1. **Replace `.Result` with `await`** in controller
-2. **Use `IHttpClientFactory`** for HTTP client management
-3. **Add parallel execution** for WikiData/GeoNames gathering
+1. **Use `IHttpClientFactory`** for GeoNames HTTP client management
+2. **Add parallel execution** for WikiData/GeoNames gathering
 
 ### Short-term
 

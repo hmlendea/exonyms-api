@@ -16,12 +16,18 @@ GET /Exonyms
 
 ```csharp
 [HttpGet]
-public ActionResult Get([FromQuery] GetExonymsRequest request)
-    => ProcessRequest(
+public async Task<ActionResult> Get([FromQuery] GetExonymsRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.GeoNamesId) && string.IsNullOrWhiteSpace(request.WikiDataId))
+    {
+        return BadRequest(NuciApiErrorResponse.FromMessage("At least one of geoNamesId or wikiDataId must be provided."));
+    }
+
+    return await ProcessRequest(
         request,
-        () =>
+        async () =>
         {
-            Location exonyms = exonymsService.Gather(request.GeoNamesId, request.WikiDataId).Result;
+            Location exonyms = await exonymsService.Gather(request.GeoNamesId, request.WikiDataId);
 
             GetExonymsResponse response = new()
             {
@@ -34,6 +40,7 @@ public ActionResult Get([FromQuery] GetExonymsRequest request)
             return response;
         },
         NuciApiAuthorisation.None);
+}
 ```
 
 ### Parameters
@@ -55,7 +62,7 @@ At least one ID should be provided; both empty returns empty `Location`.
 ### Behaviour
 
 1. **Request validation**: `ProcessRequest` handles model binding, validation
-2. **Service call**: `exonymsService.Gather(geoNamesId, wikiDataId)` (blocking `.Result` on async)
+2. **Service call**: `await exonymsService.Gather(geoNamesId, wikiDataId)`
 3. **Response mapping**: `Location` → `GetExonymsResponse`
 4. **HMAC signing**: `response.SignHMAC(securitySettings.HmacSigningKey)`
 5. **Return**: `ActionResult` with signed response
@@ -65,7 +72,7 @@ At least one ID should be provided; both empty returns empty `Location`.
 - Delegated to `NuciApiController.ProcessRequest` and middleware:
   - `NuciApiMiddleware.ExceptionHandling` → standardised error response
   - `NuciApiMiddleware.RequestLogging` → request/response logging
-- Exceptions from `Gather()` propagate → 500 with error details
+- Exceptions from `Gather()` propagate through the awaited task → the middleware maps them to their documented status (`HttpRequestException` → 503, otherwise 500)
 
 ### Authorisation
 

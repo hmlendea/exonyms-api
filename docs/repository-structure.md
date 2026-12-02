@@ -34,10 +34,12 @@ exonyms-api/
 │   │   │       └── GetTransliterationsResponse.cs
 │   │   └── WikiData/
 │   │       ├── IWikiDataClient.cs
-│   │       └── WikiDataClient.cs
+│   │       ├── WikiDataClient.cs
+│   │       └── WikiDataEntityCacheEntry.cs
 │   ├── Configuration/
 │   │   ├── SecuritySettings.cs
-│   │   └── TransliterationSettings.cs
+│   │   ├── TransliterationSettings.cs
+│   │   └── WikiDataSettings.cs
 │   ├── Logging/
 │   │   ├── MyLogInfoKey.cs                 # Structured log keys
 │   │   └── MyOperation.cs                  # Operation names
@@ -74,7 +76,12 @@ exonyms-api/
 ├── ExonymsAPI.IntegrationTests/            # Integration test project
 │   ├── ExonymsAPI.IntegrationTests.csproj
 │   ├── ExonymsApiFactory.cs                # WebApplicationFactory with mocked dependencies
-│   └── ExonymsControllerIntegrationTests.cs
+│   ├── ExonymsControllerIntegrationTests.cs
+│   ├── ExonymsFailureHandlingTests.cs
+│   ├── ExonymsResponseContractTests.cs
+│   ├── QueuedCountingHttpMessageHandler.cs # Controllable WikiData transport
+│   ├── WikiDataApiFactory.cs               # Real WikiData client pipeline
+│   ├── WikiDataCachingIntegrationTests.cs
 │   ├── bin/                                # Build output (gitignored)
 │   └── obj/                                # Build intermediates (gitignored)
 └── ExonymsAPI.ArchitectureTests/           # Architecture fitness tests
@@ -108,6 +115,7 @@ exonyms-api/
 | `ExonymsAPI.UnitTests.Service` | Service layer tests | `ExonymsServiceTests.cs`, `NameNormaliserTests.cs` |
 | `ExonymsAPI.UnitTests.Service.Constructors` | NameConstructor tests | `NameConstructorTests.cs` |
 | `ExonymsAPI.UnitTests.Service.Gatherers` | Gatherer tests | `GeoNamesGathererTests.cs`, `WikiDataGathererTests.cs` |
+| `ExonymsAPI.UnitTests.Client.WikiData` | WikiData transport tests | `WikiDataClientTests.cs`, handler test doubles |
 
 ### ExonymsAPI.IntegrationTests (Test Project)
 

@@ -91,25 +91,18 @@ if (transliterated == fallbackName.OriginalValue)
 
 ### Singleton vs Transient Services
 
-**Issue**: `ExonymsService`, `GeoNamesGatherer`, `WikiDataGatherer` are registered as Singletons but create new `HttpClient` instances per call.
+**Issue**: `ExonymsService`, `GeoNamesGatherer`, `WikiDataGatherer` are registered as Singletons; GeoNames still creates a new `HttpClient` per call while WikiData uses the shared singleton `WikiDataClient`.
 
 **Questions**:
-1. Why Singleton if they create per-call resources?
-2. Should they be Transient instead?
-3. Should we use `IHttpClientFactory`?
+1. Why Singleton if GeoNames creates per-call resources?
+2. Should GeoNames use `IHttpClientFactory`?
 
-### Blocking Calls
+### Async Request Path
 
-**Issue**: Controller uses `.Result` on async method:
-
-```csharp
-Location exonyms = exonymsService.Gather(...).Result;
-```
+**Resolved**: The controller action now awaits the service call directly, so the previous blocking `.Result` call is gone.
 
 **Questions**:
-1. Why not use `await`?
-2. Is this causing thread pool starvation?
-3. What is the impact under load?
+1. Are there any remaining blocking waits in the request path?
 
 ### Caching
 
@@ -176,12 +169,11 @@ Location exonyms = exonymsService.Gather(...).Result;
 
 ### Integration Tests
 
-**Issue**: No integration tests for external APIs.
+**Status**: The WikiData cache and transport now have end-to-end integration coverage using a controllable HTTP handler. Real external API contract tests remain intentionally disabled.
 
 **Questions**:
-1. Should we add contract tests for external APIs?
-2. How to handle external API changes?
-3. Should we record/replay HTTP interactions?
+1. How to handle external API changes?
+2. Should we record/replay HTTP interactions?
 
 ### Load Testing
 
@@ -239,8 +231,7 @@ Location exonyms = exonymsService.Gather(...).Result;
 ### Technical Debt
 
 1. **HttpClient Management**: Use `IHttpClientFactory`
-2. **Async/Await**: Replace `.Result` with `await`
-3. **Configuration**: Move hardcoded values to config
+2. **Configuration**: Move hardcoded values to config
 4. **Logging**: Add structured logging for all operations
 5. **Testing**: Add integration and load tests
 6. **Security**: Rotate HMAC key, add API authentication
@@ -264,6 +255,8 @@ Location exonyms = exonymsService.Gather(...).Result;
 | 2026-10-08 | WikiData precedence | Higher quality labels | Implemented |
 | 2026-10-08 | HMAC signing | Response integrity | Implemented |
 | 2026-10-08 | No caching | Simplicity, freshness | Superseded |
+| 2026-12-03 | WikiData entity cache with ETag revalidation | Reduce rate-limit exposure | Implemented |
+| 2026-12-03 | Asynchronous controller action | Surface upstream statuses correctly | Implemented |
 | 2026-10-08 | Singleton services | Stateless, shared config | Implemented |
 | 2026-10-08 | Hardcoded GeoNames usernames | Quick setup | **Needs Fix** |
 
@@ -272,7 +265,7 @@ Location exonyms = exonymsService.Gather(...).Result;
 | Item | Impact | Effort | Priority |
 |------|--------|--------|----------|
 | Move GeoNames usernames to config | High | Low | **Critical** |
-| Replace `.Result` with `await` | High | Low | **Critical** |
+| Replace `.Result` with `await` | High | Low | **Completed** |
 | Use `IHttpClientFactory` | High | Medium | **High** |
 | Add caching layer | High | Medium | **High** |
 | Add health checks | Medium | Low | **High** |

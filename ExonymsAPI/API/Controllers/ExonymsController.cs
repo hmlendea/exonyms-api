@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Threading.Tasks;
+
+using Microsoft.AspNetCore.Mvc;
 
 using NuciAPI.Controllers;
 using NuciAPI.Responses;
@@ -18,18 +20,18 @@ namespace ExonymsAPI.API.Controllers
         SecuritySettings securitySettings) : NuciApiController, IExonymsController
     {
         [HttpGet]
-        public ActionResult Get([FromQuery] GetExonymsRequest request)
+        public async Task<ActionResult> Get([FromQuery] GetExonymsRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.GeoNamesId) && string.IsNullOrWhiteSpace(request.WikiDataId))
             {
                 return BadRequest(NuciApiErrorResponse.FromMessage("At least one of geoNamesId or wikiDataId must be provided."));
             }
 
-            return ProcessRequest(
+            return await ProcessRequest(
                 request,
-                () =>
+                async () =>
                 {
-                    Location exonyms = exonymsService.Gather(request.GeoNamesId, request.WikiDataId).Result;
+                    Location exonyms = await exonymsService.Gather(request.GeoNamesId, request.WikiDataId);
 
                     GetExonymsResponse response = new()
                     {

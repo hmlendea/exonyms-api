@@ -78,7 +78,13 @@ namespace ExonymsAPI.Client.WikiData
 
             if (response.StatusCode == HttpStatusCode.NotModified && cachedEntry is not null)
             {
-                StoreEntity(wikiDataId, cachedEntry.Json, response.Headers.ETag?.Tag);
+                string entityTag = response.Headers.ETag?.Tag;
+                if (string.IsNullOrWhiteSpace(entityTag))
+                {
+                    entityTag = cachedEntry.EntityTag;
+                }
+
+                StoreEntity(wikiDataId, cachedEntry.Json, entityTag);
 
                 return cachedEntry.Json;
             }
