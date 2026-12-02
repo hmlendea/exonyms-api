@@ -20,14 +20,20 @@ The production application is a single assembly, loaded once for the architectur
 ```
 ExonymsAPI.UnitTests/
 ├── ExonymsAPI.UnitTests.csproj
-├── Service/
-│   ├── ExonymsServiceTests.cs
-│   ├── NameNormaliserTests.cs
-│   └── Constructors/
-│       └── NameConstructorTests.cs
-└── Gatherers/
-    ├── GeoNamesGathererTests.cs
-    └── WikiDataGathererTests.cs
+├── Client/
+│   └── TransliterationAPI/
+│       └── TransliterationApiClientTests.cs
+└── Service/
+    ├── Constructors/
+    │   └── NameConstructorTests.cs
+    ├── Gatherers/
+    │   ├── GeoNamesGathererTests.cs
+    │   └── WikiDataGathererTests.cs
+    ├── Models/
+    │   ├── LocationTests.cs
+    │   └── NameTests.cs
+    ├── ExonymsServiceTests.cs
+    └── NameNormaliserTests.cs
 ```
 
 ## Test Framework
@@ -55,13 +61,18 @@ ExonymsAPI.UnitTests/
 - Fallbacks (13 language groups)
 - Deduplication
 - Sorting
+- Blank and null identifier handling
+- Gatherer invocation order
 
 **Key Test Cases**:
 - Merging with WikiData precedence
 - Construction of gmh names
 - Fallback synthesis for 13 language groups
-- Removal of redundant exonyms
+- Fallback comment provenance and target-language-first transliteration
+- Existing fallback targets are preserved
+- Removal of redundant exonyms, including a case-sensitive comparison guard
 - Alphabetical sorting by language code
+- `` when neither or only blank identifiers are supplied
 
 **Mocking Strategy**:
 ```csharp
@@ -92,7 +103,9 @@ var service = new ExonymsService(
 **Key Test Cases**:
 - Removal of administrative suffixes
 - Normalisation of "of" words in multiple languages
+- Additional language rule coverage (`ang`, `gmh`, `kaa`, `lt`, `cdo`, `zh-hans`)
 - Handling of empty/null inputs
+- A name that becomes empty after language-specific removal yields an empty string
 - Whitespace trimming
 
 #### NameConstructorTests
@@ -107,6 +120,9 @@ var service = new ExonymsService(
 - Basic gmh transformations
 - Edge cases in rule application
 - Preservation of non-applicable characters
+- Custom transformation dictionaries via `ApplyTransformations`
+- Repeated pattern occurrences are all replaced
+- Empty transformation dictionaries leave the name unchanged
 
 ### 2. Gatherer Tests
 

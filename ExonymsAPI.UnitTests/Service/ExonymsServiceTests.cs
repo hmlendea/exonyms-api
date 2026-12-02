@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using ExonymsAPI.Client.TransliterationAPI;
-using ExonymsAPI.Logging;
 using ExonymsAPI.Service;
 using ExonymsAPI.Service.Gatherers;
 using ExonymsAPI.Service.Models;
@@ -347,6 +346,202 @@ namespace ExonymsAPI.UnitTests.Service
             geoNamesGathererMock.Setup(x => x.Gather("12345")).ThrowsAsync(new System.Exception("Test error"));
 
             Assert.ThrowsAsync<System.Exception>(async () => await exonymsService.Gather("12345", ""));
+        }
+
+        [TestCase("")]
+        [TestCase("   ")]
+        public async Task GivenBlankIds_WhenGathering_ThenNoGathererIsInvoked(string blankId)
+        {
+            Location result = await exonymsService.Gather(blankId, blankId);
+
+            Assert.That(result.Names, Is.Empty);
+            geoNamesGathererMock.Verify(x => x.Gather(It.IsAny<string>()), Times.Never);
+            wikiDataGathererMock.Verify(x => x.Gather(It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task GivenNullIds_WhenGathering_ThenNoGathererIsInvoked()
+        {
+            Location result = await exonymsService.Gather(null, null);
+
+            Assert.That(result.Names, Is.Empty);
+            geoNamesGathererMock.Verify(x => x.Gather(It.IsAny<string>()), Times.Never);
+            wikiDataGathererMock.Verify(x => x.Gather(It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task GivenGeoNamesHasDefaultNameAndWikiDataDoesNot_WhenGathering_ThenGeoNamesDefaultNameIsUsed()
+        {
+            Location geoNamesLocation = new("GeoNamesDefault")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "de", new Name("GermanName") { Value = "GermanValue" } }
+                }
+            };
+
+            Location wikiDataLocation = new("")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "fr", new Name("FrenchName") { Value = "FrenchValue" } }
+                }
+            };
+
+            geoNamesGathererMock.Setup(x => x.Gather("12345")).ReturnsAsync(geoNamesLocation);
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+
+            Location result = await exonymsService.Gather("12345", "Q123");
+
+            Assert.That(result.DefaultName, Is.EqualTo("GeoNamesDefault"));
+        }
+
+        [Test]
+        public async Task GivenNoBaseLanguageForConstruction_WhenGathering_ThenNothingIsConstructed()
+        {
+            Location wikiDataLocation = new("Default")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "fr", new Name("FrenchName") { Value = "FrenchValue" } }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            Assert.That(result.Names.ContainsKey("gmh"), Is.False);
+            nameConstructorMock.Verify(x => x.Construct(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestCase("uk")]
+        [TestCase("be")]
+        [TestCase("bg")]
+        public async Task GivenTheFallbackTargetLanguageAlreadyExists_WhenGathering_ThenItIsNotOverwritten(
+            string existingLanguage)
+        {
+            Location wikiDataLocation = new("Default")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "ru", new Name("RussianName") { Value = "RussianValue" } },
+                    { existingLanguage, new Name("ExistingName") { Value = "ExistingValue" } }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            Assert.That(result.Names[existingLanguage].Value, Is.EqualTo("ExistingValue"));
+        }
+
+        [Test]
+        public async Task GivenFallbackIsApplied_WhenGathering_ThenTheFallbackCommentNamesTheSourceLanguage()
+        {
+            Location wikiDataLocation = new("Default")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "uk", new Name("UkrainianName") { Value = "UkrainianValue" } }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+            transliterationApiClientMock
+                .Setup(x => x.Transliterate(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync("Transliterated");
+            nameNormaliserMock
+                .Setup(x => x.Normalise(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns("Normalised");
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            Name fallback = result.Names["ru"];
+
+            Assert.That(fallback.Comment, Does.Contain("Based on language 'uk'"));
+            Assert.That(fallback.OriginalValue, Is.EqualTo("UkrainianName"));
+        }
+
+        [Test]
+        public async Task GivenFallbackIsApplied_WhenGathering_ThenTransliterationUsesTheTargetLanguageFirst()
+        {
+            Location wikiDataLocation = new("Default")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "uk", new Name("UkrainianName") { Value = "UkrainianValue" } }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+            transliterationApiClientMock
+                .Setup(x => x.Transliterate(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync("Changed");
+            nameNormaliserMock
+                .Setup(x => x.Normalise(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns("Normalised");
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            transliterationApiClientMock.Verify(
+                x => x.Transliterate("ru", "UkrainianName"),
+                Times.Once);
+            Assert.That(result.Names["ru"].Value, Is.EqualTo("Normalised"));
+        }
+
+        [Test]
+        public async Task GivenANameWithABlankValue_WhenRemovingRedundant_ThenItIsKept()
+        {
+            Location wikiDataLocation = new("DefaultName")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "de", new Name(" ") }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            Assert.That(result.Names.ContainsKey("de"), Is.True);
+        }
+
+        [Test]
+        public async Task GivenANameWhoseValueEqualsTheDefaultNameButInDifferentCase_WhenRemovingRedundant_ThenItIsKept()
+        {
+            Location wikiDataLocation = new("defaultname")
+            {
+                Names = new Dictionary<string, Name>
+                {
+                    { "de", new Name("GermanName") { Value = "DefaultName" } }
+                }
+            };
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123")).ReturnsAsync(wikiDataLocation);
+
+            Location result = await exonymsService.Gather("", "Q123");
+
+            Assert.That(result.Names.ContainsKey("de"), Is.True);
+        }
+
+        [Test]
+        public async Task GivenBothGatherers_WhenGathering_ThenWikiDataIsGatheredBeforeGeoNames()
+        {
+            List<string> invocationOrder = [];
+
+            wikiDataGathererMock.Setup(x => x.Gather("Q123"))
+                .Callback(() => invocationOrder.Add("wikidata"))
+                .ReturnsAsync(new Location("WikiDataDefault"));
+            geoNamesGathererMock.Setup(x => x.Gather("12345"))
+                .Callback(() => invocationOrder.Add("geonames"))
+                .ReturnsAsync(new Location("GeoNamesDefault"));
+
+            await exonymsService.Gather("12345", "Q123");
+
+            Assert.That(invocationOrder, Is.EqualTo(new[] { "wikidata", "geonames" }));
         }
     }
 }

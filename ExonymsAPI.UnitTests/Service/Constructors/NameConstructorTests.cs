@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 using NUnit.Framework;
 
 using ExonymsAPI.Service.Processors;
@@ -6,7 +8,7 @@ namespace ExonymsAPI.UnitTests.Service.Constructors
 {
     public sealed class GermanMiddleHighConstructorTests
     {
-        private INameConstructor constructor;
+        private NameConstructor constructor;
 
         [SetUp]
         public void SetUp()
@@ -273,5 +275,37 @@ namespace ExonymsAPI.UnitTests.Service.Constructors
             string input,
             string expected)
             => Assert.That(constructor.Construct(input, "gmh"), Is.EqualTo(expected));
+
+        [Test]
+        [TestCase("Berg", "Bërc")]
+        [TestCase("Burg", "Burc")]
+        public void GivenASubstitutionPattern_WhenApplyingCustomTransformations_ThenEveryMatchIsReplaced(
+            string input,
+            string expected)
+        {
+            Dictionary<string, string> transformations = new()
+            {
+                { @"([Bb])erg", "$1ërc" },
+                { @"([Bb])[uü]rg", "$1urc" }
+            };
+
+            Assert.That(constructor.ApplyTransformations(input, transformations), Is.EqualTo(expected));
+        }
+
+        [TestCase("")]
+        [TestCase("Bucharest")]
+        public void GivenNoTransformations_WhenApplyingThem_ThenTheNameIsUnchanged(string input)
+            => Assert.That(constructor.ApplyTransformations(input, new Dictionary<string, string>()), Is.EqualTo(input));
+
+        [Test]
+        public void GivenRepeatedPatterns_WhenApplyingTransformations_ThenAllOccurrencesAreReplaced()
+        {
+            Dictionary<string, string> transformations = new()
+            {
+                { "ff", "f" }
+            };
+
+            Assert.That(constructor.ApplyTransformations("Offenffeld", transformations), Is.EqualTo("Ofenfeld"));
+        }
     }
 }
