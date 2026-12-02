@@ -23,6 +23,8 @@ namespace ExonymsAPI.IntegrationTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseEnvironment("Production");
+
             builder.ConfigureServices(services =>
             {
                 // Remove the Startup registration
@@ -100,6 +102,10 @@ namespace ExonymsAPI.IntegrationTests
                     });
                 mockGeoNamesGatherer.Setup(x => x.Gather("invalid"))
                     .ReturnsAsync(new ExonymsAPI.Service.Models.Location(""));
+                mockGeoNamesGatherer.Setup(x => x.Gather("613"))
+                    .ThrowsAsync(new InvalidOperationException("Simulated GeoNames failure."));
+                mockGeoNamesGatherer.Setup(x => x.Gather("873"))
+                    .ThrowsAsync(new InvalidOperationException("Simulated GeoNames failure."));
                 services.AddSingleton(mockGeoNamesGatherer.Object);
 
                 var mockWikiDataGatherer = new Mock<IWikiDataGatherer>();
@@ -111,6 +117,8 @@ namespace ExonymsAPI.IntegrationTests
                             { "fr", new ExonymsAPI.Service.Models.Name("FrenchName") { Value = "FrenchValue" } }
                         }
                     });
+                mockWikiDataGatherer.Setup(x => x.Gather("Q613"))
+                    .ThrowsAsync(new InvalidOperationException("Simulated WikiData failure."));
                 services.AddSingleton(mockWikiDataGatherer.Object);
 
                 var mockTransliterationClient = new Mock<ITransliterationApiClient>();

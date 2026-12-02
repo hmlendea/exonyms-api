@@ -633,5 +633,25 @@ namespace ExonymsAPI.UnitTests.Service
             string name,
             string expectedNormalisedName)
             => Assert.That(nameNormaliser.Normalise(string.Empty, name), Is.EqualTo(expectedNormalisedName));
+
+        [Test]
+        [TestCase("ang", "Wessexenrice", "Wessexe")]
+        [TestCase("gmh", "Heiligtum des Baalshamin", "Baalshamin")]
+        [TestCase("kaa", "U'giz", "Úgiz")]
+        [TestCase("lt", "Šv Kazys", "Šventasis Kazys")]
+        [TestCase("cdo", "Khong-tông", "Khongtông")]
+        [TestCase("zh-hans", "Bābāngxiāng", "Bābāng")]
+        public void GivenALanguageSpecificNameForAnAdditionalLanguage_WhenNormalisingIt_ThenAllUnwantedWordsForThatLanguageAreRemoved(
+            string languageCode,
+            string name,
+            string expectedNormalisedName)
+            => Assert.That(nameNormaliser.Normalise(languageCode, name), Is.EqualTo(expectedNormalisedName));
+
+        [TestCase("en", "Tower")]
+        [TestCase("it", "Torre")]
+        public void GivenANameThatBecomesEmptyAfterLanguageSpecificRemoval_WhenNormalisingIt_ThenAnEmptyStringIsReturned(
+            string languageCode,
+            string name)
+            => Assert.That(nameNormaliser.Normalise(languageCode, name), Is.Empty);
     }
 }
