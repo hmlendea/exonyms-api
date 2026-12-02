@@ -22,6 +22,8 @@ namespace ExonymsAPI.Service.Gatherers
     {
         public const string DefaultNameLanguageCode = "en";
 
+        private const int MaxWikiDataRetries = 3;
+
         public async Task<Location> Gather(string wikiDataId)
         {
             IEnumerable<LogInfo> logInfos =
@@ -65,7 +67,31 @@ namespace ExonymsAPI.Service.Gatherers
 
             using HttpClient client = HttpClientCreator.Create();
 
-            HttpResponseMessage response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
+            int attempt = 0;
+            HttpResponseMessage response;
+
+            for (;;)
+            {
+                attempt++;
+                response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
+
+                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= MaxWikiDataRetries)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+                    continue;
+                }
+
+                break;
+            }
+
+            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                logger.Warn(
+                    MyOperation.GatherWikiDataExonyms,
+                    $"WikiData rate-limited after {MaxWikiDataRetries} retries; returning empty location.");
+
+                return location;
+            }
 
             if (!response.IsSuccessStatusCode)
             {
