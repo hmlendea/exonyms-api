@@ -217,7 +217,10 @@ The integration suite validates the full HTTP pipeline including:
 ExonymsAPI.IntegrationTests/
 ├── ExonymsAPI.IntegrationTests.csproj
 ├── ExonymsApiFactory.cs
-└── ExonymsControllerIntegrationTests.cs
+├── ExonymsControllerCorsTests.cs
+├── ExonymsControllerIntegrationTests.cs
+├── ExonymsFailureHandlingTests.cs
+└── ExonymsResponseContractTests.cs
 ```
 
 ### Test Framework
@@ -239,9 +242,10 @@ Custom `WebApplicationFactory<Program>` that:
 - Registers controllers with `AddApplicationPart`
 - Manually registers configuration settings (`SecuritySettings`, `TransliterationSettings`, `NuciLoggerSettings`)
 - Calls `AddCustomServices()` to register application services
+- Forces the `Production` environment so the developer exception page is not mounted and failures flow through the exception-handling middleware
 - Replaces real external dependencies with Moq mocks:
-  - `IGeoNamesGatherer` → returns test data for "310350" and empty for "invalid"
-  - `IWikiDataGatherer` → returns test data for "Q310350"
+  - `IGeoNamesGatherer` → returns test data for "310350", an empty location for "invalid", and throws for "613" and "873"
+  - `IWikiDataGatherer` → returns test data for "Q310350" and throws for "Q613"
   - `ITransliterationApiClient` → returns "TransliteratedText"
 - Configures middleware pipeline: exception handling, HTTPS redirection, routing, authorization, controller mapping
 
@@ -306,6 +310,74 @@ public async Task GivenInvalidGeoNamesId_WhenGetExonyms_ThenReturnsOkWithEmptyRe
 ```
 
 **Assertion Strategy**: Tests assert raw JSON strings rather than deserializing to `GetExonymsResponse` because the `Name` model uses a parameterized constructor incompatible with `System.Text.Json` deserialization.
+
+### ExonymsResponseContractTests
+
+**File**: `ExonymsAPI.IntegrationTests/ExonymsResponseContractTests.cs`
+
+**Coverage**:
+- JSON content type on successful responses
+- Success metadata (`success`, `code`, `message`) on successful responses
+- `count` matching the number of `names` entries
+- Alphabetical ordering of the `names` language keys
+- Presence of `originalValue` and `value` on every name entry
+- Default-name selection per identifier combination
+- HMAC signature determinism for repeated identical requests
+- HMAC signature divergence for different locations
+- Error metadata (`success`, `code`, `message`, absent `hmac`) on missing identifiers
+- Blank identifier handling (empty, whitespace, and paired blanks) → 400 Bad Request
+
+**Key Test Cases**:
+```csharp
+[Test]
+public async Task GivenBothIdentifiers_WhenGettingExonyms_ThenNamesAreAlphabeticallyOrdered()
+{
+    JsonNode body = await ReadBodyAsync(BothIdentifiersPath);
+    string[] languages = body["names"]!.AsObject().Select(name => name.Key).ToArray();
+    languages.Should().BeInAscendingOrder(StringComparer.Ordinal);
+}
+
+[Test]
+public async Task GivenTheSameRequest_WhenRepeated_ThenTheSignatureIsIdentical()
+{
+    JsonNode firstBody = await ReadBodyAsync(BothIdentifiersPath);
+    JsonNode secondBody = await ReadBodyAsync(BothIdentifiersPath);
+    secondBody["hmac"]!.GetValue<string>().Should().Be(firstBody["hmac"]!.GetValue<string>());
+}
+
+[TestCase("/exonyms?geoNamesId=")]
+[TestCase("/exonyms?wikiDataId=")]
+[TestCase("/exonyms?geoNamesId=&wikiDataId=")]
+[TestCase("/exonyms?geoNamesId=%20&wikiDataId=%20")]
+public async Task GivenBlankIdentifiers_WhenGettingExonyms_ThenReturnsBadRequest(string requestUri)
+{
+    using HttpResponseMessage response = await client.GetAsync(requestUri);
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+}
+```
+
+### ExonymsFailureHandlingTests
+
+**File**: `ExonymsAPI.IntegrationTests/ExonymsFailureHandlingTests.cs`
+
+**Coverage**:
+- Gatherer failures → 500 Internal Server Error with error metadata
+- Unknown route → 404 Not Found
+- Unsupported HTTP method → 405 Method Not Allowed
+- Case-insensitive route matching (`/exonyms` and `/Exonyms`)
+
+**Key Test Cases**:
+```csharp
+[TestCase("/exonyms?geoNamesId=613")]
+[TestCase("/exonyms?geoNamesId=873")]
+[TestCase("/exonyms?wikiDataId=Q613")]
+public async Task GivenAFailingGatherer_WhenGettingExonyms_ThenReturnsInternalServerError(string requestUri)
+{
+    using HttpResponseMessage response = await client.GetAsync(requestUri);
+    response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+    response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+}
+```
 
 ### Running Integration Tests
 
@@ -382,68 +454,14 @@ transliterationApiClient
 | NameConstructor | High | gmh rules tested |
 | GeoNamesGatherer | Medium | XML parsing tested |
 | WikiDataGatherer | Medium | JSON parsing tested |
-| ExonymsController | Low | No direct controller tests |
+| ExonymsController | Low | Coverage through HTTP integration tests |
 
 ### Coverage Gaps
 
 | Component | Gap | Recommendation |
 |-----------|-----|----------------|
-| ExonymsController | No tests | Add controller tests with mocked service |
-| HMAC signing | Not tested | Add tests for response signing |
-| Middleware | Not tested | Add integration tests for pipeline |
-| External APIs | Not tested | Add integration tests with HTTP mocks |
-| Error handling | Partial | Add tests for exception scenarios |
-
-## Integration Testing
-
-### Current State
-
-**No integration tests** exist. Unit tests use mocked dependencies; architecture tests inspect production dependencies without making external requests.
-
-### Recommended Integration Tests
-
-1. **Full pipeline test**
-   - Mock external HTTP responses
-   - Test end-to-end flow
-   - Verify response format
-
-2. **External API contract tests**
-   - Verify GeoNames XML parsing
-   - Verify WikiData JSON parsing
-   - Verify Transliteration API envelope
-
-3. **HMAC verification tests**
-   - Test signing and verification
-   - Test with invalid keys
-
-4. **Middleware tests**
-   - Test request logging
-   - Test exception handling
-   - Test HTTPS redirection
-
-### Integration Test Setup
-
-```csharp
-// Example: Using WebApplicationFactory
-public class ExonymsControllerIntegrationTests : IClassFixture<WebApplicationFactory<Startup>>
-{
-    private readonly HttpClient _client;
-
-    public ExonymsControllerIntegrationTests(WebApplicationFactory<Startup> factory)
-    {
-        _client = factory.CreateClient();
-    }
-
-    [Test]
-    public async Task Get_WithValidIds_ReturnsExonyms()
-    {
-        var response = await _client.GetAsync("/Exonyms?geoNamesId=310350&wikiDataId=Q310350");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-}
-```
-
-## Test Quality Standards
+| External APIs | Contract drift | Add contract tests with recorded HTTP responses |
+| Middleware | Partial | Add tests for scanner protection and request logging |## Test Quality Standards
 
 ### Naming Convention
 
