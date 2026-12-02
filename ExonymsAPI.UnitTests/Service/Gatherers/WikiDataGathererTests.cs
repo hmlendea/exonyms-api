@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using ExonymsAPI.Client.TransliterationAPI;
+using ExonymsAPI.Configuration;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Gatherers;
 using ExonymsAPI.Service.Models;
@@ -17,6 +18,7 @@ namespace ExonymsAPI.UnitTests.Service.Gatherers
     {
         private Mock<INameNormaliser> nameNormaliserMock;
         private Mock<ITransliterationApiClient> transliterationApiClientMock;
+        private WikiDataSettings wikiDataSettings;
         private Mock<ILogger> loggerMock;
         private WikiDataGatherer wikiDataGatherer;
 
@@ -25,11 +27,13 @@ namespace ExonymsAPI.UnitTests.Service.Gatherers
         {
             nameNormaliserMock = new Mock<INameNormaliser>();
             transliterationApiClientMock = new Mock<ITransliterationApiClient>();
+            wikiDataSettings = new WikiDataSettings();
             loggerMock = new Mock<ILogger>();
 
             wikiDataGatherer = new WikiDataGatherer(
                 nameNormaliserMock.Object,
                 transliterationApiClientMock.Object,
+                wikiDataSettings,
                 loggerMock.Object);
         }
 

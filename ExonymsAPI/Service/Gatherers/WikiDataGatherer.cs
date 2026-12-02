@@ -9,6 +9,7 @@ using NuciLog.Core;
 using NuciWeb.HTTP;
 
 using ExonymsAPI.Client.TransliterationAPI;
+using ExonymsAPI.Configuration;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Models;
 using ExonymsAPI.Service.Processors;
@@ -18,11 +19,10 @@ namespace ExonymsAPI.Service.Gatherers
     public sealed class WikiDataGatherer(
         INameNormaliser nameNormaliser,
         ITransliterationApiClient transliterationApiClient,
+        WikiDataSettings wikiDataSettings,
         ILogger logger) : IWikiDataGatherer
     {
         public const string DefaultNameLanguageCode = "en";
-
-        private const int MaxWikiDataRetries = 3;
 
         public async Task<Location> Gather(string wikiDataId)
         {
@@ -67,6 +67,7 @@ namespace ExonymsAPI.Service.Gatherers
 
             using HttpClient client = HttpClientCreator.Create();
 
+            int maxRetries = wikiDataSettings.MaxRetries;
             int attempt = 0;
             HttpResponseMessage response;
 
@@ -75,7 +76,7 @@ namespace ExonymsAPI.Service.Gatherers
                 attempt++;
                 response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
 
-                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= MaxWikiDataRetries)
+                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= maxRetries)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
                     continue;
@@ -88,7 +89,7 @@ namespace ExonymsAPI.Service.Gatherers
             {
                 logger.Warn(
                     MyOperation.GatherWikiDataExonyms,
-                    $"WikiData rate-limited after {MaxWikiDataRetries} retries; returning empty location.");
+                    $"WikiData rate-limited after {maxRetries} retries; returning empty location.");
 
                 return location;
             }
