@@ -144,6 +144,7 @@ public class GetExonymsResponse : NuciApiSuccessResponse
 ## Middleware Pipeline (from Startup.cs)
 
 ```csharp
+app.UseNuciApiScannerProtection();   // Blocks scanner traffic, bans IPs for 10 hours
 app.UseNuciApiRequestLogging();      // Logs request/response
 app.UseNuciApiExceptionHandling();   // Catches exceptions, returns standard error
 app.UseDeveloperExceptionPage();     // Development only

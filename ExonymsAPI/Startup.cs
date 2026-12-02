@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 
 using NuciAPI.Middleware.ExceptionHandling;
 using NuciAPI.Middleware.Logging;
+using NuciAPI.Middleware.Security;
 
 namespace ExonymsAPI
 {
@@ -37,6 +38,8 @@ namespace ExonymsAPI
                         .AllowAnyMethod());
             });
 
+            services.AddNuciApiScannerProtection();
+
             services
                 .AddConfigurations(Configuration)
                 .AddCustomServices();
@@ -44,6 +47,7 @@ namespace ExonymsAPI
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseNuciApiScannerProtection();
             app.UseNuciApiRequestLogging();
             app.UseNuciApiExceptionHandling();
 

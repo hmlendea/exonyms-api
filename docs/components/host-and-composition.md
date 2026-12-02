@@ -56,6 +56,8 @@ public class Startup(IConfiguration configuration)
                     .AllowAnyMethod());
         });
 
+        services.AddNuciApiScannerProtection();
+
         services
             .AddConfigurations(Configuration)
             .AddCustomServices();
@@ -63,6 +65,7 @@ public class Startup(IConfiguration configuration)
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
+        app.UseNuciApiScannerProtection();
         app.UseNuciApiRequestLogging();
         app.UseNuciApiExceptionHandling();
 
@@ -96,16 +99,17 @@ public class Startup(IConfiguration configuration)
 
 | Order | Middleware | Purpose |
 |-------|------------|---------|
-| 1 | `UseNuciApiRequestLogging` | Request/response logging (NuciAPI) |
-| 2 | `UseNuciApiExceptionHandling` | Global exception handling (NuciAPI) |
-| 3 | `UseDeveloperExceptionPage` | Detailed errors in Development |
-| 4 | `UseHttpsRedirection` | HTTP → HTTPS redirect |
-| 5 | `UseCors` | Cross-origin request policy for browser clients |
-| 6 | `UseDefaultFiles` | Serve default files (index.html) |
-| 7 | `UseStaticFiles` | Serve static files (wwwroot) |
-| 8 | `UseRouting` | Endpoint routing |
-| 9 | `UseAuthorization` | Authorization (no-op, no policies) |
-| 10 | `UseEndpoints` | Map controllers |
+| 1 | `UseNuciApiScannerProtection` | Blocks recognised scanner traffic; bans offending IPs for 10 hours (NuciAPI) |
+| 2 | `UseNuciApiRequestLogging` | Request/response logging (NuciAPI) |
+| 3 | `UseNuciApiExceptionHandling` | Global exception handling (NuciAPI) |
+| 4 | `UseDeveloperExceptionPage` | Detailed errors in Development |
+| 5 | `UseHttpsRedirection` | HTTP → HTTPS redirect |
+| 6 | `UseCors` | Cross-origin request policy for browser clients |
+| 7 | `UseDefaultFiles` | Serve default files (index.html) |
+| 8 | `UseStaticFiles` | Serve static files (wwwroot) |
+| 9 | `UseRouting` | Endpoint routing |
+| 10 | `UseAuthorization` | Authorization (no-op, no policies) |
+| 11 | `UseEndpoints` | Map controllers |
 
 ## ServiceCollectionExtensions.cs
 
