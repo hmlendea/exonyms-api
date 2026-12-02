@@ -91,7 +91,7 @@ exonyms-api/
 | `ExonymsAPI.API.Requests` | Request DTOs | `GetExonymsRequest.cs` |
 | `ExonymsAPI.API.Responses` | Response DTOs | `GetExonymsResponse.cs` |
 | `ExonymsAPI.Client.TransliterationAPI` | External API client | `ITransliterationApiClient.cs`, `TransliterationApiClient.cs` |
-| `ExonymsAPI.Configuration` | Settings classes | `SecuritySettings.cs`, `TransliterationSettings.cs` |
+| `ExonymsAPI.Configuration` | Settings classes | `SecuritySettings.cs`, `TransliterationSettings.cs`, `WikiDataSettings.cs` |
 | `ExonymsAPI.Logging` | Structured logging keys | `MyLogInfoKey.cs`, `MyOperation.cs` |
 | `ExonymsAPI.Service` | Business logic | `IExonymsService.cs`, `ExonymsService.cs` |
 | `ExonymsAPI.Service.Gatherers` | External data retrieval | `IGeoNamesGatherer.cs`, `GeoNamesGatherer.cs`, `IWikiDataGatherer.cs`, `WikiDataGatherer.cs` |

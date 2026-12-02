@@ -125,14 +125,17 @@ public static IServiceCollection AddConfigurations(
 {
     TransliterationSettings transliterationSettings = new();
     SecuritySettings securitySettings = new();
+    WikiDataSettings wikiDataSettings = new();
     NuciLoggerSettings nuciLoggerSettings = new();
 
     configuration.Bind(nameof(TransliterationSettings), transliterationSettings);
     configuration.Bind(nameof(SecuritySettings), securitySettings);
+    configuration.GetSection(WikiDataSettings.SectionName).Bind(wikiDataSettings);
     configuration.Bind(nameof(NuciLoggerSettings), nuciLoggerSettings);
 
     services.AddSingleton(transliterationSettings);
     services.AddSingleton(securitySettings);
+    services.AddSingleton(wikiDataSettings);
     services.AddSingleton(nuciLoggerSettings);
 
     return services;
@@ -204,6 +207,7 @@ IServiceCollection
 ├── Configuration (Singletons)
 │   ├── TransliterationSettings
 │   ├── SecuritySettings
+│   ├── WikiDataSettings
 │   └── NuciLoggerSettings
 └── ILogger (Transient) → NuciLogger
 ```

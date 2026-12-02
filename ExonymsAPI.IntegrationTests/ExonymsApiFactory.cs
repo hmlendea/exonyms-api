@@ -63,6 +63,7 @@ namespace ExonymsAPI.IntegrationTests
                 {
                     TransliterationApiBaseUrl = "http://localhost"
                 });
+                services.AddSingleton(new ExonymsAPI.Configuration.WikiDataSettings());
                 services.AddSingleton(new NuciLog.Configuration.NuciLoggerSettings());
 
                 // Add custom services but remove the external service registrations

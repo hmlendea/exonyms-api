@@ -12,6 +12,9 @@
   "securitySettings": {
     "hmacSigningKey": "string (required)"
   },
+  "wikiDataSettings": {
+    "maxRetries": "integer (default: 3)"
+  },
   "nuciLoggerSettings": {
     "logFilePath": "string (default: logfile.log)",
     "isFileOutputEnabled": "boolean (default: true)"
@@ -25,6 +28,7 @@
 |-------|-----------|------------|
 | `TransliterationSettings` | `ExonymsAPI.Configuration` | `TransliterationApiBaseUrl` (string) |
 | `SecuritySettings` | `ExonymsAPI.Configuration` | `HmacSigningKey` (string) |
+| `WikiDataSettings` | `ExonymsAPI.Configuration` | `MaxRetries` (int, default `3`) |
 | `NuciLoggerSettings` | `NuciLog.Configuration` | `LogFilePath` (string), `IsFileOutputEnabled` (bool) |
 
 ## Configuration Sources & Precedence
@@ -50,6 +54,7 @@ ASP.NET Core configuration builder applies in order; later sources override earl
 |---------|---------|-------------|
 | `NuciLoggerSettings:LogFilePath` | `logfile.log` | Path to log file (relative to working directory) |
 | `NuciLoggerSettings:IsFileOutputEnabled` | `true` | Enable file logging sink |
+| `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before returning an empty location |
 
 ## Configuration Binding
 
@@ -58,10 +63,12 @@ In `ServiceCollectionExtensions.AddConfigurations()`:
 ```csharp
 TransliterationSettings transliterationSettings = new();
 SecuritySettings securitySettings = new();
+WikiDataSettings wikiDataSettings = new();
 NuciLoggerSettings nuciLoggerSettings = new();
 
 configuration.Bind(nameof(TransliterationSettings), transliterationSettings);
 configuration.Bind(nameof(SecuritySettings), securitySettings);
+configuration.GetSection(WikiDataSettings.SectionName).Bind(wikiDataSettings);
 configuration.Bind(nameof(NuciLoggerSettings), nuciLoggerSettings);
 
 services.AddSingleton(transliterationSettings);
@@ -109,6 +116,7 @@ No explicit validation at startup. Missing configuration results in:
 |---------|-----------|
 | `TransliterationApiBaseUrl` | `TransliterationApiClient` (via `NuciApiClient` constructor) |
 | `HmacSigningKey` | `ExonymsController` → `GetExonymsResponse.SignHMAC()` |
+| `WikiDataSettings.MaxRetries` | `WikiDataGatherer` (rate-limit retry loop) |
 | `NuciLoggerSettings` | `NuciLogger` (via `NuciLog` package internals) |
 
 ## Runtime Configuration Changes
