@@ -208,7 +208,15 @@ namespace ExonymsAPI.Client.WikiData
 
                 lastRequestTime = DateTime.UtcNow;
 
-                using HttpRequestMessage request = new(HttpMethod.Get, requestUri);
+                // `HttpClientCreator` only applies its HTTP/2 default to the shortcut methods
+                // (`GetAsync` and the like). A manually constructed request starts at HTTP/1.1,
+                // and its default `RequestVersionOrLower` policy refuses to upgrade it, while
+                // WikiData rate-limits HTTP/1.1 entity requests.
+                using HttpRequestMessage request = new(HttpMethod.Get, requestUri)
+                {
+                    Version = HttpClientCreator.DefaultHttpVersion,
+                    VersionPolicy = HttpVersionPolicy.RequestVersionOrHigher
+                };
 
                 if (!string.IsNullOrWhiteSpace(entityTag))
                 {
