@@ -136,11 +136,11 @@ private static string[] IgnoredLanguageCodes => ["link", "unlc", "wkdt"];
 
 ### Request
 
-**Endpoint**: `https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json`
+**Endpoint**: `https://www.wikidata.org/wiki/Special:EntityData/{wikiDataId}.json`
 
 **Parameter**: `wikiDataId` in path (e.g., `Q310350`)
 
-**Example**: `https://wikidata.org/wiki/Special:EntityData/Q310350.json`
+**Example**: `https://www.wikidata.org/wiki/Special:EntityData/Q310350.json`
 
 ### Response (JSON)
 

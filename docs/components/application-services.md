@@ -437,7 +437,7 @@ private async Task<Location> FetchLocation(string wikiDataId)
 
 #### Configuration
 
-- **Endpoint**: `https://wikidata.org/wiki/Special:EntityData/{id}.json`
+- **Endpoint**: `https://www.wikidata.org/wiki/Special:EntityData/{id}.json`
 - **Default name language**: `en` (constant `WikiDataGatherer.DefaultNameLanguageCode`)
 - **Sitelink suffixes removed**: `wiki`, `news`, `quote`, `source`, `voyage`
 

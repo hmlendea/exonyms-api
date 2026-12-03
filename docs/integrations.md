@@ -70,14 +70,14 @@ The Exonyms API integrates with multiple external systems to gather, process, an
 
 ### Contract
 
-**Endpoint**: `https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json`
+**Endpoint**: `https://www.wikidata.org/wiki/Special:EntityData/{wikiDataId}.json`
 
 **Parameters**:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `wikiDataId` | `string` | Yes | WikiData entity ID (e.g., `Q310350`) |
 
-**Example**: `https://wikidata.org/wiki/Special:EntityData/Q310350.json`
+**Example**: `https://www.wikidata.org/wiki/Special:EntityData/Q310350.json`
 
 ### Response Format
 

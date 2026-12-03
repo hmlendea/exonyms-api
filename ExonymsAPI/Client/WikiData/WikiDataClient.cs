@@ -15,7 +15,8 @@ namespace ExonymsAPI.Client.WikiData
 {
     public sealed class WikiDataClient(WikiDataSettings wikiDataSettings, HttpClient httpClient, IWikiDataEntityCacheStore cacheStore) : IWikiDataClient
     {
-        private static string EntityEndpointFormat => "https://wikidata.org/wiki/Special:EntityData/{0}.json";
+        // The `www.` part is important to avoid being redirected to it, and possibly triggering a rate limit.
+        private static string EntityEndpointFormat => "https://www.wikidata.org/wiki/Special:EntityData/{0}.json";
 
         private readonly SemaphoreSlim throttleGate = new(1, 1);
         private readonly ConcurrentDictionary<string, Lazy<Task<string>>> inFlightFetches = new();
