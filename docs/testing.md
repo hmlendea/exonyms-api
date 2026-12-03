@@ -160,6 +160,7 @@ var service = new ExonymsService(
 - Cached fallback on exhausted `429` responses
 - `429` propagation without a cache entry
 - `Retry-After` delta and HTTP-date handling, including past dates
+- Retry-delay capping when `Retry-After` exceeds `MaxRetryDelaySeconds`, including the disabled cap
 - Exponential-backoff fallback when `Retry-After` is absent
 - Non-success status propagation for 400, 404, 429, 500 and 502
 - Positive, zero and negative outbound throttle settings

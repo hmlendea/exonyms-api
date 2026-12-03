@@ -135,6 +135,7 @@ The subsequent settings are recognised:
 | `TransliterationSettings` | `TransliterationApiBaseUrl` | `string` | — | Yes | Base URL of the transliteration API. |
 | `SecuritySettings` | `HmacSigningKey` | `string` | — | Yes | Secret used to sign successful responses with HMAC-SHA256. |
 | `WikiDataSettings` | `MaxRetries` | `integer` | `3` | No | Number of retries performed after a WikiData rate-limit response before the failure is surfaced as a service-dependency error. |
+| `WikiDataSettings` | `MaxRetryDelaySeconds` | `number` | `60` | No | Upper bound in seconds applied to the delay before each WikiData retry, so an excessive `Retry-After` value cannot stall a request (values `<= 0` disable the cap). |
 | `WikiDataSettings` | `RequestsPerSecond` | `number` | `1` | No | Maximum outbound WikiData requests per second enforced by the shared throttle. |
 | `NuciLoggerSettings` | `LogFilePath` | `string` | `logfile.log` | No | Path for the log file. |
 | `NuciLoggerSettings` | `IsFileOutputEnabled` | `boolean` | `true` | No | Enables file logging. |

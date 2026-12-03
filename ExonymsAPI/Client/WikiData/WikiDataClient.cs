@@ -169,7 +169,28 @@ namespace ExonymsAPI.Client.WikiData
             await Task.Delay(minimumInterval - sinceLastRequest);
         }
 
-        private static TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+        private TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+        {
+            TimeSpan delay = GetRequestedRetryDelay(response);
+
+            if (delay <= TimeSpan.Zero)
+            {
+                delay = GetBackoffDelay(attempt);
+            }
+
+            TimeSpan maximumDelay = TimeSpan.FromSeconds(wikiDataSettings.MaxRetryDelaySeconds);
+            bool isCapEnabled = wikiDataSettings.MaxRetryDelaySeconds > 0;
+            bool isDelayExcessive = delay > maximumDelay;
+
+            if (isCapEnabled && isDelayExcessive)
+            {
+                return maximumDelay;
+            }
+
+            return delay;
+        }
+
+        private static TimeSpan GetRequestedRetryDelay(HttpResponseMessage response)
         {
             TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
 
@@ -178,11 +199,16 @@ namespace ExonymsAPI.Client.WikiData
                 retryAfter = retryDate - DateTimeOffset.UtcNow;
             }
 
-            if (retryAfter is TimeSpan delay && delay > TimeSpan.Zero)
+            if (retryAfter is TimeSpan requestedDelay)
             {
-                return delay;
+                return requestedDelay;
             }
 
+            return TimeSpan.Zero;
+        }
+
+        private static TimeSpan GetBackoffDelay(int attempt)
+        {
             double baseDelay = Math.Pow(2, attempt);
             double jitter = Random.Shared.NextDouble();
 

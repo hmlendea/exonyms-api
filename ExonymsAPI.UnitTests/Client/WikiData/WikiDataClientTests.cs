@@ -331,6 +331,84 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
             Assert.That(handler.InvocationCount, Is.EqualTo(2));
         }
 
+        [Test]
+        public async Task GivenARateLimitWithARetryAfterAboveTheCap_WhenRetrying_ThenTheDelayIsCapped()
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(10)) }
+                },
+                BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = BuildClient(handler, maxRetries: 1, maxRetryDelaySeconds: 0.05);
+
+            DateTime start = DateTime.UtcNow;
+            string json = await client.GetEntityJsonAsync(EntityIdentifier);
+            TimeSpan elapsed = DateTime.UtcNow - start;
+
+            Assert.That(json, Is.EqualTo(EntityJson));
+            Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+        }
+
+        [Test]
+        public async Task GivenARateLimitWithARetryAfterBelowTheCap_WhenRetrying_ThenTheDelayIsHonoured()
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMilliseconds(100)) }
+                },
+                BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = BuildClient(handler, maxRetries: 1, maxRetryDelaySeconds: 60);
+
+            DateTime start = DateTime.UtcNow;
+            await client.GetEntityJsonAsync(EntityIdentifier);
+            TimeSpan elapsed = DateTime.UtcNow - start;
+
+            Assert.That(elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(90)));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        public async Task GivenTheRetryDelayCapDisabled_WhenRetrying_ThenTheRetryAfterIsHonoured(double maxRetryDelaySeconds)
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMilliseconds(100)) }
+                },
+                BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = BuildClient(handler, maxRetries: 1, maxRetryDelaySeconds: maxRetryDelaySeconds);
+
+            DateTime start = DateTime.UtcNow;
+            await client.GetEntityJsonAsync(EntityIdentifier);
+            TimeSpan elapsed = DateTime.UtcNow - start;
+
+            Assert.That(elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(90)));
+        }
+
+        [Test]
+        public async Task GivenACachedEntityAndARetryAfterAboveTheCap_WhenRateLimited_ThenTheCappedRetrySucceeds()
+        {
+            SequencedHttpMessageHandler handler = new(
+                BuildOkResponse(EntityJson, EntityTag),
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(10)) }
+                },
+                BuildOkResponse(UpdatedEntityJson, UpdatedEntityTag));
+            WikiDataClient client = BuildClient(handler, cacheDurationSeconds: 0, maxRetries: 1, maxRetryDelaySeconds: 0.05);
+
+            await client.GetEntityJsonAsync(EntityIdentifier);
+
+            DateTime start = DateTime.UtcNow;
+            string json = await client.GetEntityJsonAsync(EntityIdentifier);
+            TimeSpan elapsed = DateTime.UtcNow - start;
+
+            Assert.That(json, Is.EqualTo(UpdatedEntityJson));
+            Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+        }
+
         [TestCase(HttpStatusCode.BadRequest)]
         [TestCase(HttpStatusCode.NotFound)]
         [TestCase(HttpStatusCode.InternalServerError)]
@@ -424,11 +502,13 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         private static WikiDataClient BuildClient(
             RecordingHttpMessageHandler handler,
             int cacheDurationSeconds = 86400,
-            int maxRetries = 3)
+            int maxRetries = 3,
+            double maxRetryDelaySeconds = 60)
         {
             WikiDataSettings wikiDataSettings = new()
             {
                 MaxRetries = maxRetries,
+                MaxRetryDelaySeconds = maxRetryDelaySeconds,
                 RequestsPerSecond = 0,
                 CacheDurationSeconds = cacheDurationSeconds
             };
