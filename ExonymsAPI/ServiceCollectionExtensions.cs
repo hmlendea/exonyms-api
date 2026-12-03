@@ -46,10 +46,21 @@ namespace ExonymsAPI
                 .AddSingleton<INameNormaliser, NameNormaliser>()
                 .AddSingleton<INameConstructor, NameConstructor>()
                 .AddSingleton<IGeoNamesGatherer, GeoNamesGatherer>()
+                .AddSingleton<IWikiDataEntityCacheStore>(provider => CreateWikiDataCacheStore(provider.GetRequiredService<WikiDataSettings>()))
                 .AddSingleton<IWikiDataGatherer, WikiDataGatherer>()
                 .AddSingleton<IWikiDataClient, WikiDataClient>()
                 .AddTransient<ITransliterationApiClient, TransliterationApiClient>()
                 .AddTransient<INuciApiClient>(provider => new NuciApiClient(provider.GetRequiredService<TransliterationSettings>().TransliterationApiBaseUrl))
                 .AddTransient<ILogger, NuciLogger>();
+
+        private static IWikiDataEntityCacheStore CreateWikiDataCacheStore(WikiDataSettings wikiDataSettings)
+        {
+            if (string.IsNullOrWhiteSpace(wikiDataSettings.CacheFilePath))
+            {
+                return new InMemoryWikiDataEntityCacheStore();
+            }
+
+            return new FileWikiDataEntityCacheStore(wikiDataSettings.CacheFilePath);
+        }
     }
 }

@@ -13,16 +13,19 @@ using ExonymsAPI.Configuration;
 
 namespace ExonymsAPI.Client.WikiData
 {
-    public sealed class WikiDataClient(WikiDataSettings wikiDataSettings, HttpClient httpClient) : IWikiDataClient
+    public sealed class WikiDataClient(WikiDataSettings wikiDataSettings, HttpClient httpClient, IWikiDataEntityCacheStore cacheStore) : IWikiDataClient
     {
         private static string EntityEndpointFormat => "https://wikidata.org/wiki/Special:EntityData/{0}.json";
 
         private readonly SemaphoreSlim throttleGate = new(1, 1);
-        private readonly ConcurrentDictionary<string, WikiDataEntityCacheEntry> cache = new();
         private readonly ConcurrentDictionary<string, Lazy<Task<string>>> inFlightFetches = new();
-        private readonly ConcurrentDictionary<string, DateTime> rateLimitedUntil = new();
 
         private DateTime lastRequestTime = DateTime.MinValue;
+
+        public WikiDataClient(WikiDataSettings wikiDataSettings, HttpClient httpClient)
+            : this(wikiDataSettings, httpClient, new InMemoryWikiDataEntityCacheStore())
+        {
+        }
 
         public WikiDataClient(WikiDataSettings wikiDataSettings)
             : this(wikiDataSettings, HttpClientCreator.Create())
@@ -31,9 +34,9 @@ namespace ExonymsAPI.Client.WikiData
 
         public async Task<string> GetEntityJsonAsync(string wikiDataId)
         {
-            cache.TryGetValue(wikiDataId, out WikiDataEntityCacheEntry cachedEntry);
+            cacheStore.TryGetEntity(wikiDataId, out WikiDataEntityCacheEntry? cachedEntry);
 
-            if (IsFresh(cachedEntry))
+            if (cachedEntry is not null && IsFresh(cachedEntry))
             {
                 return cachedEntry.Json;
             }
@@ -67,7 +70,7 @@ namespace ExonymsAPI.Client.WikiData
             }
         }
 
-        private bool IsFresh(WikiDataEntityCacheEntry cachedEntry)
+        private bool IsFresh(WikiDataEntityCacheEntry? cachedEntry)
         {
             if (cachedEntry is null)
             {
@@ -91,7 +94,7 @@ namespace ExonymsAPI.Client.WikiData
                 return false;
             }
 
-            if (!rateLimitedUntil.TryGetValue(wikiDataId, out DateTime suppressedUntil))
+            if (!cacheStore.TryGetRateLimit(wikiDataId, out DateTime suppressedUntil))
             {
                 return false;
             }
@@ -101,7 +104,7 @@ namespace ExonymsAPI.Client.WikiData
                 return true;
             }
 
-            rateLimitedUntil.TryRemove(new KeyValuePair<string, DateTime>(wikiDataId, suppressedUntil));
+            cacheStore.RemoveRateLimit(wikiDataId);
 
             return false;
         }
@@ -113,10 +116,11 @@ namespace ExonymsAPI.Client.WikiData
                 return;
             }
 
-            rateLimitedUntil[wikiDataId] = DateTime.UtcNow.AddSeconds(wikiDataSettings.NegativeCacheDurationSeconds);
+            DateTime suppressedUntil = DateTime.UtcNow.AddSeconds(wikiDataSettings.NegativeCacheDurationSeconds);
+            cacheStore.StoreRateLimit(wikiDataId, suppressedUntil);
         }
 
-        private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry cachedEntry)
+        private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry? cachedEntry)
         {
             string requestUri = string.Format(EntityEndpointFormat, wikiDataId);
             int maxRetries = wikiDataSettings.MaxRetries;
@@ -139,10 +143,11 @@ namespace ExonymsAPI.Client.WikiData
 
             if (response.StatusCode == HttpStatusCode.NotModified && cachedEntry is not null)
             {
-                string entityTag = response.Headers.ETag?.Tag;
-                if (string.IsNullOrWhiteSpace(entityTag))
+                string entityTag = cachedEntry.EntityTag;
+
+                if (response.Headers.ETag is EntityTagHeaderValue responseEntityTag)
                 {
-                    entityTag = cachedEntry.EntityTag;
+                    entityTag = responseEntityTag.Tag;
                 }
 
                 StoreEntity(wikiDataId, cachedEntry.Json, entityTag);
@@ -174,24 +179,25 @@ namespace ExonymsAPI.Client.WikiData
             }
 
             string json = await response.Content.ReadAsStringAsync();
-            StoreEntity(wikiDataId, json, response.Headers.ETag?.Tag);
+            StoreEntity(wikiDataId, json, response.Headers.ETag?.Tag ?? string.Empty);
 
             return json;
         }
 
         private void StoreEntity(string wikiDataId, string json, string entityTag)
         {
-            cache[wikiDataId] = new WikiDataEntityCacheEntry
+            WikiDataEntityCacheEntry cacheEntry = new()
             {
                 Json = json,
                 EntityTag = entityTag,
                 StoredAt = DateTime.UtcNow
             };
 
-            rateLimitedUntil.TryRemove(wikiDataId, out _);
+            cacheStore.StoreEntity(wikiDataId, cacheEntry);
+            cacheStore.RemoveRateLimit(wikiDataId);
         }
 
-        private async Task<HttpResponseMessage> SendAsync(string requestUri, string entityTag)
+        private async Task<HttpResponseMessage> SendAsync(string requestUri, string? entityTag)
         {
             await throttleGate.WaitAsync();
 

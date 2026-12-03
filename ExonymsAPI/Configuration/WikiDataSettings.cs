@@ -10,6 +10,8 @@ namespace ExonymsAPI.Configuration
 
         public double NegativeCacheDurationSeconds { get; set; } = 60;
 
+        public string? CacheFilePath { get; set; }
+
         public double RequestsPerSecond { get; set; } = 1;
 
         public int CacheDurationSeconds { get; set; } = 86400;
