@@ -137,7 +137,7 @@ The subsequent settings are recognised:
 | `WikiDataSettings` | `MaxRetries` | `integer` | `3` | No | Number of retries performed after a WikiData rate-limit response before the failure is surfaced as a service-dependency error. |
 | `WikiDataSettings` | `MaxRetryDelaySeconds` | `number` | `60` | No | Upper bound in seconds applied to the delay before each WikiData retry, so an excessive `Retry-After` value cannot stall a request (values `<= 0` disable the cap). |
 | `WikiDataSettings` | `NegativeCacheDurationSeconds` | `number` | `60` | No | Suppression window in seconds after an exhausted WikiData rate limit; repeated requests for the same uncached entity fail fast without contacting the origin (values `<= 0` disable negative caching). |
-| `WikiDataSettings` | `CacheFile` | `string` | — | No | Path of a file-backed WikiData entity cache that survives restarts, persisted through the NuciDAL JSON repository. Leave unset to keep the cache in memory. |
+| `WikiDataSettings` | `CacheFilePath` | `string` | — | No | Path of a file-backed WikiData entity cache that survives restarts, persisted through the NuciDAL JSON repository. Leave unset to keep the cache in memory. |
 | `WikiDataSettings` | `RequestsPerSecond` | `number` | `1` | No | Maximum outbound WikiData requests per second enforced by the shared throttle. |
 | `NuciLoggerSettings` | `LogFilePath` | `string` | `logfile.log` | No | Path for the log file. |
 | `NuciLoggerSettings` | `IsFileOutputEnabled` | `boolean` | `true` | No | Enables file logging. |

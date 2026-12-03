@@ -55,12 +55,12 @@ namespace ExonymsAPI
 
         private static IWikiDataEntityCacheStore CreateWikiDataCacheStore(WikiDataSettings wikiDataSettings)
         {
-            if (string.IsNullOrWhiteSpace(wikiDataSettings.CacheFile))
+            if (string.IsNullOrWhiteSpace(wikiDataSettings.CacheFilePath))
             {
                 return new InMemoryWikiDataEntityCacheStore();
             }
 
-            return new FileWikiDataEntityCacheStore(wikiDataSettings.CacheFile);
+            return new FileWikiDataEntityCacheStore(wikiDataSettings.CacheFilePath);
         }
     }
 }

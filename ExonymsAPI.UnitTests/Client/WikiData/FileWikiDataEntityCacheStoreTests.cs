@@ -208,7 +208,7 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         [Test]
         public void GivenWikiDataSettingsWithACacheFile_WhenConstructing_ThenTheFileIsUsed()
         {
-            WikiDataSettings wikiDataSettings = new() { CacheFile = cacheFilePath };
+            WikiDataSettings wikiDataSettings = new() { CacheFilePath = cacheFilePath };
 
             IWikiDataEntityCacheStore store = new FileWikiDataEntityCacheStore(wikiDataSettings);
             store.StoreEntity(EntityIdentifier, BuildEntry());

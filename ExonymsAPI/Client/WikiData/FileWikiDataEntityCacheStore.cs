@@ -23,7 +23,7 @@ namespace ExonymsAPI.Client.WikiData
         /// </summary>
         /// <param name="wikiDataSettings">The WikiData settings that hold the cache file path.</param>
         public FileWikiDataEntityCacheStore(WikiDataSettings wikiDataSettings)
-            : this(wikiDataSettings?.CacheFile)
+            : this(wikiDataSettings?.CacheFilePath)
         {
         }
 
