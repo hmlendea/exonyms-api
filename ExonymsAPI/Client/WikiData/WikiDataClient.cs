@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -18,6 +19,7 @@ namespace ExonymsAPI.Client.WikiData
 
         private readonly SemaphoreSlim throttleGate = new(1, 1);
         private readonly ConcurrentDictionary<string, WikiDataEntityCacheEntry> cache = new();
+        private readonly ConcurrentDictionary<string, Lazy<Task<string>>> inFlightFetches = new();
 
         private DateTime lastRequestTime = DateTime.MinValue;
 
@@ -35,7 +37,20 @@ namespace ExonymsAPI.Client.WikiData
                 return cachedEntry.Json;
             }
 
-            return await FetchEntityAsync(wikiDataId, cachedEntry);
+            Lazy<Task<string>> inFlightFetch = inFlightFetches.GetOrAdd(
+                wikiDataId,
+                _ => new Lazy<Task<string>>(
+                    () => FetchEntityAsync(wikiDataId, cachedEntry),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+
+            try
+            {
+                return await inFlightFetch.Value;
+            }
+            finally
+            {
+                inFlightFetches.TryRemove(new KeyValuePair<string, Lazy<Task<string>>>(wikiDataId, inFlightFetch));
+            }
         }
 
         private bool IsFresh(WikiDataEntityCacheEntry cachedEntry)

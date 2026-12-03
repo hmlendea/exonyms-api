@@ -80,6 +80,7 @@ Kestrel Server
 - Serialises requests and spaces them by `WikiDataSettings.RequestsPerSecond`
 - Honours `Retry-After` on `429` responses, capped by `WikiDataSettings.MaxRetryDelaySeconds`
 - Serves entity documents from the in-memory cache and revalidates stale entries with `If-None-Match`
+- Deduplicates concurrent fetches for the same entity, so parallel callers share one origin request
 - **Thread-safe**: concurrent callers wait on the gate; the cache is a `ConcurrentDictionary`
 
 ## Concurrency Patterns

@@ -116,6 +116,8 @@ The `WikiDataClient` singleton keeps an in-memory entity cache as `ConcurrentDic
 
 A cache entry older than the configured duration is revalidated with an `If-None-Match` request; `304 Not Modified` refreshes the timestamp without transferring the body, while a changed entity replaces the entry.
 
+Concurrent fetches for the same identifier are deduplicated: the first caller starts the request and later callers await the same in-flight task, so a burst of parallel requests for one identifier produces a single origin call. The in-flight entry is removed once the fetch settles, so a failed fetch is retried on the next call rather than being retained.
+
 ### Potential Caching Opportunities (Not Implemented)
 
 | Cache Level | Key | TTL | Invalidation |
