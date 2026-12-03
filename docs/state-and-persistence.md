@@ -108,7 +108,7 @@ WikiData entity documents are served from the in-memory cache described below; G
 
 ### Caching
 
-The `WikiDataClient` singleton keeps an in-memory entity cache as `ConcurrentDictionary<string, WikiDataEntityCacheEntry>`:
+The `WikiDataClient` singleton delegates entity and rate-limit state to the injected `IWikiDataEntityCacheStore`. The default `InMemoryWikiDataEntityCacheStore` uses concurrent dictionaries:
 
 | Region | Key | Value | Lifetime |
 |--------|-----|-------|----------|
@@ -119,6 +119,8 @@ A cache entry older than the configured duration is revalidated with an `If-None
 An exhausted rate limit for an uncached identifier is negatively cached for `WikiDataSettings.NegativeCacheDurationSeconds` (default 60 seconds). Requests during that window fail fast without an origin call; stale cached entities remain eligible for the existing cached fallback.
 
 Concurrent fetches for the same identifier are deduplicated: the first caller starts the request and later callers await the same in-flight task, so a burst of parallel requests for one identifier produces a single origin call. The in-flight entry is removed once the fetch settles, so a failed fetch is retried on the next call rather than being retained.
+
+The cache-store interface is the persistence boundary. The default store remains process-local; a later file-backed or distributed implementation can be registered without changing `WikiDataClient`.
 
 ### Potential Caching Opportunities (Not Implemented)
 

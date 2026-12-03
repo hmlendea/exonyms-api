@@ -34,6 +34,8 @@ exonyms-api/
 │   │   │       └── GetTransliterationsResponse.cs
 │   │   └── WikiData/
 │   │       ├── IWikiDataClient.cs
+│   │       ├── IWikiDataEntityCacheStore.cs
+│   │       ├── InMemoryWikiDataEntityCacheStore.cs
 │   │       ├── WikiDataClient.cs
 │   │       └── WikiDataEntityCacheEntry.cs
 │   ├── Configuration/

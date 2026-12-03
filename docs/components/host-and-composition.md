@@ -155,6 +155,7 @@ public static IServiceCollection AddCustomServices(
     .AddSingleton<INameNormaliser, NameNormaliser>()
     .AddSingleton<INameConstructor, NameConstructor>()
     .AddSingleton<IGeoNamesGatherer, GeoNamesGatherer>()
+    .AddSingleton<IWikiDataEntityCacheStore, InMemoryWikiDataEntityCacheStore>()
     .AddSingleton<IWikiDataGatherer, WikiDataGatherer>()
     .AddSingleton<IWikiDataClient, WikiDataClient>()
     .AddTransient<ITransliterationApiClient, TransliterationApiClient>()
@@ -171,6 +172,7 @@ public static IServiceCollection AddCustomServices(
 | `INameNormaliser` | Singleton | Pure functions, no state |
 | `INameConstructor` | Singleton | Readonly transformation dictionary |
 | `IGeoNamesGatherer` | Singleton | Stateless, usernames `readonly` |
+| `IWikiDataEntityCacheStore` | Singleton | In-memory entity and rate-limit state; replaceable for persistence |
 | `IWikiDataGatherer` | Singleton | Stateless |
 | `IWikiDataClient` | Singleton | Shared throttled `HttpClient` and rate gate |
 | `ITransliterationApiClient` | Transient | Wraps `NuciApiClient` (transient) |
@@ -202,6 +204,7 @@ IServiceCollection
 │       │   ├── IWikiDataGatherer (Singleton) → WikiDataGatherer
 │       │   │   ├── INameNormaliser (Singleton) → NameNormaliser
 │       │   │   ├── IWikiDataClient (Singleton) → WikiDataClient
+│       │   │   │   └── IWikiDataEntityCacheStore (Singleton) → InMemoryWikiDataEntityCacheStore
 │       │   │   └── ITransliterationApiClient (Transient) → TransliterationApiClient
 │       │   ├── INameConstructor (Singleton) → NameConstructor
 │       │   ├── INameNormaliser (Singleton) → NameNormaliser

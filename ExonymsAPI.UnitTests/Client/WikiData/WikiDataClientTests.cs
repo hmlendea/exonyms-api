@@ -45,6 +45,45 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         }
 
         [Test]
+        public async Task GivenAnInjectedCacheStore_WhenFetching_ThenTheEntityIsStoredThroughTheStore()
+        {
+            SequencedHttpMessageHandler handler = new(BuildOkResponse(EntityJson, EntityTag));
+            RecordingWikiDataEntityCacheStore cacheStore = new();
+            WikiDataClient client = new(
+                new WikiDataSettings { RequestsPerSecond = 0 },
+                new HttpClient(handler),
+                cacheStore);
+
+            await client.GetEntityJsonAsync(EntityIdentifier);
+
+            Assert.That(cacheStore.TryGetEntity(EntityIdentifier, out WikiDataEntityCacheEntry cacheEntry), Is.True);
+            Assert.That(cacheEntry.Json, Is.EqualTo(EntityJson));
+            Assert.That(cacheEntry.EntityTag, Is.EqualTo(EntityTag));
+        }
+
+        [Test]
+        public async Task GivenAnInjectedCacheStore_WhenRateLimited_ThenTheRateLimitIsStoredThroughTheStore()
+        {
+            SequencedHttpMessageHandler handler = new(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            RecordingWikiDataEntityCacheStore cacheStore = new();
+            WikiDataClient client = new(
+                new WikiDataSettings
+                {
+                    MaxRetries = 0,
+                    NegativeCacheDurationSeconds = 60,
+                    RequestsPerSecond = 0
+                },
+                new HttpClient(handler),
+                cacheStore);
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            Assert.That(cacheStore.TryGetRateLimit(EntityIdentifier, out DateTime suppressedUntil), Is.True);
+            Assert.That(suppressedUntil, Is.GreaterThan(DateTime.UtcNow));
+        }
+
+        [Test]
         public async Task GivenNoCachedEntity_WhenFetching_ThenNoConditionalHeaderIsSent()
         {
             SequencedHttpMessageHandler handler = new(BuildOkResponse(EntityJson, EntityTag));

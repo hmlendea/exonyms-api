@@ -46,6 +46,7 @@ namespace ExonymsAPI
                 .AddSingleton<INameNormaliser, NameNormaliser>()
                 .AddSingleton<INameConstructor, NameConstructor>()
                 .AddSingleton<IGeoNamesGatherer, GeoNamesGatherer>()
+                .AddSingleton<IWikiDataEntityCacheStore, InMemoryWikiDataEntityCacheStore>()
                 .AddSingleton<IWikiDataGatherer, WikiDataGatherer>()
                 .AddSingleton<IWikiDataClient, WikiDataClient>()
                 .AddTransient<ITransliterationApiClient, TransliterationApiClient>()
