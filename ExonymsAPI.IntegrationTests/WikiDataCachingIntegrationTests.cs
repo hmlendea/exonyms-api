@@ -149,6 +149,7 @@ namespace ExonymsAPI.IntegrationTests
             => new()
             {
                 MaxRetries = maxRetries,
+                NegativeCacheDurationSeconds = 0,
                 RequestsPerSecond = 0,
                 CacheDurationSeconds = cacheDurationSeconds
             };

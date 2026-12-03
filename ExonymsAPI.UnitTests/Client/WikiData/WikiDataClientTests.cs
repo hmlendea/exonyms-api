@@ -213,6 +213,78 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         }
 
         [Test]
+        public async Task GivenARateLimitedEntity_WhenFetchingAgainWithinTheNegativeCacheWindow_ThenTheOriginIsNotContacted()
+        {
+            SequencedHttpMessageHandler handler = new(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            WikiDataClient client = BuildClient(handler, maxRetries: 0, negativeCacheDurationSeconds: 3600);
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            HttpRequestException exception = (await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier)))!;
+
+            Assert.That(exception.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+            Assert.That(handler.InvocationCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task GivenARateLimitedEntity_WhenTheNegativeCacheWindowElapses_ThenTheOriginIsContactedAgain()
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+                BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = BuildClient(handler, maxRetries: 0, negativeCacheDurationSeconds: 0.05);
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            await Task.Delay(TimeSpan.FromMilliseconds(120));
+            string json = await client.GetEntityJsonAsync(EntityIdentifier);
+
+            Assert.That(json, Is.EqualTo(EntityJson));
+            Assert.That(handler.InvocationCount, Is.EqualTo(2));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        public async Task GivenTheNegativeCacheDisabled_WhenTheOriginRateLimits_ThenEveryRequestContactsTheOrigin(double negativeCacheDurationSeconds)
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            WikiDataClient client = BuildClient(handler, maxRetries: 0, negativeCacheDurationSeconds: negativeCacheDurationSeconds);
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            Assert.That(handler.InvocationCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public async Task GivenARateLimitFollowedByASuccessfulFetch_WhenFetchingAgain_ThenTheNegativeCacheEntryIsCleared()
+        {
+            SequencedHttpMessageHandler handler = new(
+                new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+                BuildOkResponse(EntityJson, EntityTag),
+                BuildOkResponse(UpdatedEntityJson, UpdatedEntityTag));
+            WikiDataClient client = BuildClient(handler, cacheDurationSeconds: 0, maxRetries: 0, negativeCacheDurationSeconds: 0.05);
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            await Task.Delay(TimeSpan.FromMilliseconds(120));
+            await client.GetEntityJsonAsync(EntityIdentifier);
+
+            string json = await client.GetEntityJsonAsync(EntityIdentifier);
+
+            Assert.That(json, Is.EqualTo(UpdatedEntityJson));
+            Assert.That(handler.InvocationCount, Is.EqualTo(3));
+        }
+
+        [Test]
         public async Task GivenAPersistentRateLimit_WhenRetriesAreExhausted_ThenTheOriginIsCalledOncePerAttempt()
         {
             SequencedHttpMessageHandler handler = new(
@@ -589,12 +661,14 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
             RecordingHttpMessageHandler handler,
             int cacheDurationSeconds = 86400,
             int maxRetries = 3,
-            double maxRetryDelaySeconds = 60)
+            double maxRetryDelaySeconds = 60,
+            double negativeCacheDurationSeconds = 0)
         {
             WikiDataSettings wikiDataSettings = new()
             {
                 MaxRetries = maxRetries,
                 MaxRetryDelaySeconds = maxRetryDelaySeconds,
+                NegativeCacheDurationSeconds = negativeCacheDurationSeconds,
                 RequestsPerSecond = 0,
                 CacheDurationSeconds = cacheDurationSeconds
             };

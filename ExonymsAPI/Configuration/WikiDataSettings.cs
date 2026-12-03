@@ -8,6 +8,8 @@ namespace ExonymsAPI.Configuration
 
         public double MaxRetryDelaySeconds { get; set; } = 60;
 
+        public double NegativeCacheDurationSeconds { get; set; } = 60;
+
         public double RequestsPerSecond { get; set; } = 1;
 
         public int CacheDurationSeconds { get; set; } = 86400;

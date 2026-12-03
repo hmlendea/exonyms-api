@@ -161,6 +161,9 @@ var service = new ExonymsService(
 - `429` propagation without a cache entry
 - `Retry-After` delta and HTTP-date handling, including past dates
 - Retry-delay capping when `Retry-After` exceeds `MaxRetryDelaySeconds`, including the disabled cap
+- Negative-cache suppression within the configured window and retry after expiry
+- Disabled negative caching (`0` and negative values)
+- Clearing of negative-cache state after a later successful fetch
 - Exponential-backoff fallback when `Retry-After` is absent
 - Non-success status propagation for 400, 404, 429, 500 and 502
 - Positive, zero and negative outbound throttle settings
