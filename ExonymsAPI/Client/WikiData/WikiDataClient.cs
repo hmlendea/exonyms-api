@@ -20,6 +20,7 @@ namespace ExonymsAPI.Client.WikiData
         private readonly SemaphoreSlim throttleGate = new(1, 1);
         private readonly ConcurrentDictionary<string, WikiDataEntityCacheEntry> cache = new();
         private readonly ConcurrentDictionary<string, Lazy<Task<string>>> inFlightFetches = new();
+        private readonly ConcurrentDictionary<string, DateTime> rateLimitedUntil = new();
 
         private DateTime lastRequestTime = DateTime.MinValue;
 
@@ -35,6 +36,19 @@ namespace ExonymsAPI.Client.WikiData
             if (IsFresh(cachedEntry))
             {
                 return cachedEntry.Json;
+            }
+
+            if (IsRateLimited(wikiDataId))
+            {
+                if (cachedEntry is not null)
+                {
+                    return cachedEntry.Json;
+                }
+
+                throw new HttpRequestException(
+                    $"WikiData is rate-limiting the requests for '{wikiDataId}'.",
+                    null,
+                    HttpStatusCode.TooManyRequests);
             }
 
             Lazy<Task<string>> inFlightFetch = inFlightFetches.GetOrAdd(
@@ -68,6 +82,38 @@ namespace ExonymsAPI.Client.WikiData
             TimeSpan age = DateTime.UtcNow - cachedEntry.StoredAt;
 
             return age < TimeSpan.FromSeconds(wikiDataSettings.CacheDurationSeconds);
+        }
+
+        private bool IsRateLimited(string wikiDataId)
+        {
+            if (wikiDataSettings.NegativeCacheDurationSeconds <= 0)
+            {
+                return false;
+            }
+
+            if (!rateLimitedUntil.TryGetValue(wikiDataId, out DateTime suppressedUntil))
+            {
+                return false;
+            }
+
+            if (DateTime.UtcNow < suppressedUntil)
+            {
+                return true;
+            }
+
+            rateLimitedUntil.TryRemove(new KeyValuePair<string, DateTime>(wikiDataId, suppressedUntil));
+
+            return false;
+        }
+
+        private void RecordRateLimit(string wikiDataId)
+        {
+            if (wikiDataSettings.NegativeCacheDurationSeconds <= 0)
+            {
+                return;
+            }
+
+            rateLimitedUntil[wikiDataId] = DateTime.UtcNow.AddSeconds(wikiDataSettings.NegativeCacheDurationSeconds);
         }
 
         private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry cachedEntry)
@@ -111,6 +157,8 @@ namespace ExonymsAPI.Client.WikiData
                     return cachedEntry.Json;
                 }
 
+                RecordRateLimit(wikiDataId);
+
                 throw new HttpRequestException(
                     $"WikiData rate-limited the request for '{wikiDataId}' after {maxRetries} retries.",
                     null,
@@ -139,6 +187,8 @@ namespace ExonymsAPI.Client.WikiData
                 EntityTag = entityTag,
                 StoredAt = DateTime.UtcNow
             };
+
+            rateLimitedUntil.TryRemove(wikiDataId, out _);
         }
 
         private async Task<HttpResponseMessage> SendAsync(string requestUri, string entityTag)
