@@ -172,7 +172,7 @@ public static IServiceCollection AddCustomServices(
 | `INameNormaliser` | Singleton | Pure functions, no state |
 | `INameConstructor` | Singleton | Readonly transformation dictionary |
 | `IGeoNamesGatherer` | Singleton | Stateless, usernames `readonly` |
-| `IWikiDataEntityCacheStore` | Singleton | In-memory entity and rate-limit state; replaceable for persistence |
+| `IWikiDataEntityCacheStore` | Singleton | In-memory entity and rate-limit state; file-backed when `CacheDirectory` is configured |
 | `IWikiDataGatherer` | Singleton | Stateless |
 | `IWikiDataClient` | Singleton | Shared throttled `HttpClient` and rate gate |
 | `ITransliterationApiClient` | Transient | Wraps `NuciApiClient` (transient) |

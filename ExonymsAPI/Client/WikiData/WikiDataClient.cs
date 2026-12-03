@@ -34,7 +34,7 @@ namespace ExonymsAPI.Client.WikiData
 
         public async Task<string> GetEntityJsonAsync(string wikiDataId)
         {
-            cacheStore.TryGetEntity(wikiDataId, out WikiDataEntityCacheEntry cachedEntry);
+            cacheStore.TryGetEntity(wikiDataId, out WikiDataEntityCacheEntry? cachedEntry);
 
             if (IsFresh(cachedEntry))
             {
@@ -70,7 +70,7 @@ namespace ExonymsAPI.Client.WikiData
             }
         }
 
-        private bool IsFresh(WikiDataEntityCacheEntry cachedEntry)
+        private bool IsFresh(WikiDataEntityCacheEntry? cachedEntry)
         {
             if (cachedEntry is null)
             {
@@ -120,7 +120,7 @@ namespace ExonymsAPI.Client.WikiData
             cacheStore.StoreRateLimit(wikiDataId, suppressedUntil);
         }
 
-        private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry cachedEntry)
+        private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry? cachedEntry)
         {
             string requestUri = string.Format(EntityEndpointFormat, wikiDataId);
             int maxRetries = wikiDataSettings.MaxRetries;

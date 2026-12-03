@@ -8,7 +8,7 @@ namespace ExonymsAPI.Client.WikiData
         private readonly ConcurrentDictionary<string, WikiDataEntityCacheEntry> entityCache = new();
         private readonly ConcurrentDictionary<string, DateTime> rateLimitedUntil = new();
 
-        bool IWikiDataEntityCacheStore.TryGetEntity(string wikiDataId, out WikiDataEntityCacheEntry cacheEntry)
+        bool IWikiDataEntityCacheStore.TryGetEntity(string wikiDataId, out WikiDataEntityCacheEntry? cacheEntry)
             => entityCache.TryGetValue(wikiDataId, out cacheEntry);
 
         void IWikiDataEntityCacheStore.StoreEntity(string wikiDataId, WikiDataEntityCacheEntry cacheEntry)

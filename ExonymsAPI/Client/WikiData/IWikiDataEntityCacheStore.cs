@@ -10,7 +10,7 @@ namespace ExonymsAPI.Client.WikiData
         /// <summary>
         /// Gets a cached entity document.
         /// </summary>
-        bool TryGetEntity(string wikiDataId, out WikiDataEntityCacheEntry cacheEntry);
+        bool TryGetEntity(string wikiDataId, out WikiDataEntityCacheEntry? cacheEntry);
 
         /// <summary>
         /// Stores an entity document.

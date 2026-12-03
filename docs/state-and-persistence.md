@@ -120,7 +120,7 @@ An exhausted rate limit for an uncached identifier is negatively cached for `Wik
 
 Concurrent fetches for the same identifier are deduplicated: the first caller starts the request and later callers await the same in-flight task, so a burst of parallel requests for one identifier produces a single origin call. The in-flight entry is removed once the fetch settles, so a failed fetch is retried on the next call rather than being retained.
 
-The cache-store interface is the persistence boundary. The default store remains process-local; a later file-backed or distributed implementation can be registered without changing `WikiDataClient`.
+The cache-store interface is the persistence boundary. The default `InMemoryWikiDataEntityCacheStore` is process-local; setting `WikiDataSettings.CacheDirectory` registers `FileWikiDataEntityCacheStore` instead, which persists one JSON document per identifier, reads lazily, replaces each file atomically through a temporary file, and survives a process restart. Without the setting, no file I/O occurs.
 
 ### Potential Caching Opportunities (Not Implemented)
 

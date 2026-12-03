@@ -35,9 +35,11 @@ exonyms-api/
 │   │   └── WikiData/
 │   │       ├── IWikiDataClient.cs
 │   │       ├── IWikiDataEntityCacheStore.cs
+│   │       ├── FileWikiDataEntityCacheStore.cs
 │   │       ├── InMemoryWikiDataEntityCacheStore.cs
 │   │       ├── WikiDataClient.cs
-│   │       └── WikiDataEntityCacheEntry.cs
+│   │       ├── WikiDataEntityCacheEntry.cs
+│   │       └── WikiDataFileCacheDocument.cs
 │   ├── Configuration/
 │   │   ├── SecuritySettings.cs
 │   │   ├── TransliterationSettings.cs
