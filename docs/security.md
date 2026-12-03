@@ -383,11 +383,11 @@ dotnet add package <package> --version <safe-version>
 | NuciAPI.Controllers | 2.3.2 | Check CVE database |
 | NuciAPI.Middleware.ExceptionHandling | 1.0.3 | Check CVE database |
 | NuciAPI.Middleware.Logging | 1.0.3 | Check CVE database |
-| NuciAPI.Middleware.Security | 1.0.6 | Check CVE database |
-| NuciLog | 1.2.3 | Check CVE database |
-| NuciLog.Core | 3.1.1 | Check CVE database |
+| NuciAPI.Middleware.Security | 1.0.7 | Check CVE database |
+| NuciLog | 1.2.4 | Check CVE database |
+| NuciLog.Core | 3.1.2 | Check CVE database |
 | NuciSecurity.HMAC | 4.1.5 | Check CVE database |
-| NuciWeb.HTTP | 1.7.3 | Check CVE database |
+| NuciWeb.HTTP | 2.0.0 | Check CVE database |
 
 ### Dependency Updates
 

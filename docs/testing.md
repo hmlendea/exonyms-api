@@ -46,9 +46,9 @@ ExonymsAPI.UnitTests/
 | Component | Version | Purpose |
 |-----------|---------|---------|
 | NUnit | 5.0.0 | Test framework |
-| NUnit3TestAdapter | 6.3.1 | VS Test Platform adapter |
+| NUnit3TestAdapter | 6.4.0 | VS Test Platform adapter |
 | Moq | 4.21.0 | Mocking framework |
-| Microsoft.NET.Test.Sdk | 18.11.0 | Test runner infrastructure |
+| Microsoft.NET.Test.Sdk | 18.12.0 | Test runner infrastructure |
 | TngTech.ArchUnitNET.NUnit | 0.13.5 | Architecture fitness tests |
 
 ## Test Categories
@@ -271,9 +271,9 @@ ExonymsAPI.IntegrationTests/
 | Component | Version | Purpose |
 |-----------|---------|---------|
 | NUnit | 5.0.0 | Test framework |
-| NUnit3TestAdapter | 6.3.1 | VS Test Platform adapter |
-| FluentAssertions | 8.2.0 | Assertion library |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.0 | WebApplicationFactory for integration testing |
+| NUnit3TestAdapter | 6.4.0 | VS Test Platform adapter |
+| FluentAssertions | 8.11.0 | Assertion library |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.15 | WebApplicationFactory for integration testing |
 | Moq | 4.21.0 | Mocking framework |
 
 ### ExonymsApiFactory
@@ -551,9 +551,9 @@ jobs:
 | Package | Version | Purpose |
 |---------|---------|---------|
 | NUnit | 5.0.0 | Test framework |
-| NUnit3TestAdapter | 6.3.1 | VS Test Platform adapter |
+| NUnit3TestAdapter | 6.4.0 | VS Test Platform adapter |
 | Moq | 4.21.0 | Mocking |
-| Microsoft.NET.Test.Sdk | 18.11.0 | Test runner |
+| Microsoft.NET.Test.Sdk | 18.12.0 | Test runner |
 | TngTech.ArchUnitNET.NUnit | 0.13.5 | Architecture fitness tests |
 
 ### Test Project Configuration
