@@ -284,7 +284,7 @@ public async Task<Location> Gather(string wikiDataId)
 {
     try
     {
-        string url = $"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json";
+        string url = $"https://www.wikidata.org/wiki/Special:EntityData/{wikiDataId}.json";
         string json = await httpClient.GetStringAsync(url);
         JObject data = JObject.Parse(json);
         // ...

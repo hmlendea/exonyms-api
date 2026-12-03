@@ -58,7 +58,7 @@ ExonymsAPI (host)
 | Service | Endpoint | Protocol | Auth | Purpose |
 |---------|----------|----------|------|---------|
 | GeoNames | `http://api.geonames.org/get` | HTTP GET | Username (query param) | Alternate names in XML |
-| WikiData | `https://wikidata.org/wiki/Special:EntityData/{id}.json` | HTTP GET | None | Labels + sitelinks in JSON |
+| WikiData | `https://www.wikidata.org/wiki/Special:EntityData/{id}.json` | HTTP GET | None | Labels + sitelinks in JSON |
 | Transliteration API | `{TransliterationApiBaseUrl}/Transliteration` | HTTP GET | None | Script → Latin conversion |
 
 ### GeoNames

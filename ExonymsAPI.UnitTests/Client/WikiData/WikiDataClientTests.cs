@@ -19,7 +19,7 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         private const string EntityTag = "\"etag-1\"";
         private const string UpdatedEntityTag = "\"etag-2\"";
         private const string EntityIdentifier = "Q123";
-        private const string ExpectedRequestUri = "https://wikidata.org/wiki/Special:EntityData/Q123.json";
+        private const string ExpectedRequestUri = "https://www.wikidata.org/wiki/Special:EntityData/Q123.json";
 
         [Test]
         public async Task GivenNoCachedEntity_WhenFetching_ThenTheEntityIsRequestedAndReturned()
@@ -608,7 +608,7 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
 
             Assert.That(
                 handler.RequestUris[0].AbsoluteUri,
-                Is.EqualTo($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json"));
+                Is.EqualTo($"https://www.wikidata.org/wiki/Special:EntityData/{wikiDataId}.json"));
         }
 
         [Test]

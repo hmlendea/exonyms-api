@@ -419,7 +419,7 @@ sudo systemctl start exonyms-api
 // In Startup.cs
 services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy())
-    .AddUrlGroup(new Uri("https://wikidata.org"), "wikidata")
+    .AddUrlGroup(new Uri("https://www.wikidata.org"), "wikidata")
     .AddUrlGroup(new Uri("http://api.geonames.org"), "geonames");
 
 // In Program.cs

@@ -41,7 +41,7 @@ Return Location → Map to GetExonymsResponse → Sign HMAC → Return
 public async Task<Location> Gather(string wikiDataId)
 {
     // 1. HTTP GET to WikiData
-    string url = $"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json";
+    string url = $"https://www.wikidata.org/wiki/Special:EntityData/{wikiDataId}.json";
     string json = await httpClient.GetStringAsync(url);
 
     // 2. Parse JSON
