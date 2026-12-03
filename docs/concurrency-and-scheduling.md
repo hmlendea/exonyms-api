@@ -78,6 +78,7 @@ Kestrel Server
 - Singleton: shared across all requests
 - Holds one `HttpClient`, a `SemaphoreSlim` gate, the last-request timestamp and an entity cache
 - Serialises requests and spaces them by `WikiDataSettings.RequestsPerSecond`
+- Honours `Retry-After` on `429` responses, capped by `WikiDataSettings.MaxRetryDelaySeconds`
 - Serves entity documents from the in-memory cache and revalidates stale entries with `If-None-Match`
 - **Thread-safe**: concurrent callers wait on the gate; the cache is a `ConcurrentDictionary`
 

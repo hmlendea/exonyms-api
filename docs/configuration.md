@@ -13,7 +13,10 @@
     "hmacSigningKey": "string (required)"
   },
   "wikiDataSettings": {
-    "maxRetries": "integer (default: 3)"
+    "maxRetries": "integer (default: 3)",
+    "maxRetryDelaySeconds": "number (default: 60)",
+    "requestsPerSecond": "number (default: 1)",
+    "cacheDurationSeconds": "integer (default: 86400)"
   },
   "nuciLoggerSettings": {
     "logFilePath": "string (default: logfile.log)",
@@ -28,7 +31,7 @@
 |-------|-----------|------------|
 | `TransliterationSettings` | `ExonymsAPI.Configuration` | `TransliterationApiBaseUrl` (string) |
 | `SecuritySettings` | `ExonymsAPI.Configuration` | `HmacSigningKey` (string) |
-| `WikiDataSettings` | `ExonymsAPI.Configuration` | `MaxRetries` (int, default `3`) |
+| `WikiDataSettings` | `ExonymsAPI.Configuration` | `MaxRetries` (int, default `3`), `MaxRetryDelaySeconds` (double, default `60`), `RequestsPerSecond` (double, default `1`), `CacheDurationSeconds` (int, default `86400`) |
 | `NuciLoggerSettings` | `NuciLog.Configuration` | `LogFilePath` (string), `IsFileOutputEnabled` (bool) |
 
 ## Configuration Sources & Precedence
@@ -55,6 +58,7 @@ ASP.NET Core configuration builder applies in order; later sources override earl
 | `NuciLoggerSettings:LogFilePath` | `logfile.log` | Path to log file (relative to working directory) |
 | `NuciLoggerSettings:IsFileOutputEnabled` | `true` | Enable file logging sink |
 | `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before the failure is surfaced; each retry honours the `Retry-After` header, falling back to exponential backoff with jitter |
+| `WikiDataSettings:MaxRetryDelaySeconds` | `60` | Upper bound in seconds applied to the delay before each WikiData retry; an excessive `Retry-After` value is capped to this value (values `<= 0` disable the cap) |
 | `WikiDataSettings:RequestsPerSecond` | `1` | Maximum outbound WikiData requests per second, enforced across the process by the shared `WikiDataClient` throttle (values `<= 0` disable throttling) |
 | `WikiDataSettings:CacheDurationSeconds` | `86400` | Lifetime in seconds of a cached WikiData entity response before it is revalidated with the origin using its entity tag (values `<= 0` disable the fresh-cache fast path) |
 
@@ -118,7 +122,8 @@ No explicit validation at startup. Missing configuration results in:
 |---------|-----------|
 | `TransliterationApiBaseUrl` | `TransliterationApiClient` (via `NuciApiClient` constructor) |
 | `HmacSigningKey` | `ExonymsController` → `GetExonymsResponse.SignHMAC()` |
-| `WikiDataSettings.MaxRetries` | `WikiDataGatherer` (delegated retry loop in `WikiDataClient`) |
+| `WikiDataSettings.MaxRetries` | `WikiDataClient` (retry count after `429`) |
+| `WikiDataSettings.MaxRetryDelaySeconds` | `WikiDataClient` (retry-delay cap) |
 | `WikiDataSettings.RequestsPerSecond` | `WikiDataClient` (outbound throttle) |
 | `WikiDataSettings.CacheDurationSeconds` | `WikiDataClient` (entity cache revalidation window) |
 | `NuciLoggerSettings` | `NuciLogger` (via `NuciLog` package internals) |
