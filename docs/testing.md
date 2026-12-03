@@ -164,6 +164,7 @@ var service = new ExonymsService(
 - Exponential-backoff fallback when `Retry-After` is absent
 - Non-success status propagation for 400, 404, 429, 500 and 502
 - Positive, zero and negative outbound throttle settings
+- Concurrent fetches for the same entity deduplicated into one origin request, including failure propagation and post-failure retry
 - Multiple entity identifier URI values
 
 #### WikiDataGathererTests

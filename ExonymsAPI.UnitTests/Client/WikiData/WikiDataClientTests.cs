@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 
 using NUnit.Framework;
@@ -497,6 +498,91 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
             Assert.That(
                 handler.RequestUris[0].AbsoluteUri,
                 Is.EqualTo($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json"));
+        }
+
+        [Test]
+        public async Task GivenConcurrentFetchesForTheSameEntity_WhenFetching_ThenTheOriginIsCalledOnce()
+        {
+            DeferredHttpMessageHandler handler = new(() => BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = new(new WikiDataSettings { RequestsPerSecond = 0 }, new HttpClient(handler));
+
+            Task<string> firstFetch = client.GetEntityJsonAsync(EntityIdentifier);
+            Task<string> secondFetch = client.GetEntityJsonAsync(EntityIdentifier);
+
+            SpinWait.SpinUntil(() => handler.InvocationCount > 0, TimeSpan.FromSeconds(2));
+            handler.Release();
+
+            string[] results = await Task.WhenAll(firstFetch, secondFetch);
+
+            Assert.That(results[0], Is.EqualTo(EntityJson));
+            Assert.That(results[1], Is.EqualTo(EntityJson));
+            Assert.That(handler.InvocationCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task GivenConcurrentFetchesForTheSameEntity_WhenTheFetchFails_ThenEveryCallerReceivesTheFailure()
+        {
+            DeferredHttpMessageHandler handler = new(() => new HttpResponseMessage(HttpStatusCode.BadRequest));
+            WikiDataClient client = new(new WikiDataSettings { RequestsPerSecond = 0 }, new HttpClient(handler));
+
+            Task<string> firstFetch = client.GetEntityJsonAsync(EntityIdentifier);
+            Task<string> secondFetch = client.GetEntityJsonAsync(EntityIdentifier);
+
+            SpinWait.SpinUntil(() => handler.InvocationCount > 0, TimeSpan.FromSeconds(2));
+            handler.Release();
+
+            Task firstOutcome = firstFetch.ContinueWith(task => task);
+            Task secondOutcome = secondFetch.ContinueWith(task => task);
+
+            await Task.WhenAll(firstOutcome, secondOutcome);
+
+            HttpRequestException firstException = (HttpRequestException)firstFetch.Exception.InnerException!;
+            HttpRequestException secondException = (HttpRequestException)secondFetch.Exception.InnerException!;
+
+            Assert.That(firstException.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(secondException.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        [Test]
+        public async Task GivenAFailedFetch_WhenFetchingAgain_ThenTheOriginIsRetriedRatherThanTheFailureBeingRetained()
+        {
+            DeferredHttpMessageHandler handler = new(() => new HttpResponseMessage(HttpStatusCode.BadRequest));
+            WikiDataClient client = new(new WikiDataSettings { RequestsPerSecond = 0 }, new HttpClient(handler));
+
+            Task<string> failedFetch = client.GetEntityJsonAsync(EntityIdentifier);
+
+            SpinWait.SpinUntil(() => handler.InvocationCount > 0, TimeSpan.FromSeconds(2));
+            handler.Release();
+
+            try
+            {
+                await failedFetch;
+            }
+            catch (HttpRequestException)
+            {
+            }
+
+            await Assert.ThrowsAsync<HttpRequestException>(
+                async () => await client.GetEntityJsonAsync(EntityIdentifier));
+
+            Assert.That(handler.InvocationCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public async Task GivenConcurrentFetchesForDifferentEntities_WhenFetching_ThenEachEntityIsFetchedSeparately()
+        {
+            DeferredHttpMessageHandler handler = new(() => BuildOkResponse(EntityJson, EntityTag));
+            WikiDataClient client = new(new WikiDataSettings { RequestsPerSecond = 0 }, new HttpClient(handler));
+
+            Task<string> firstFetch = client.GetEntityJsonAsync(EntityIdentifier);
+            Task<string> secondFetch = client.GetEntityJsonAsync("Q42");
+
+            SpinWait.SpinUntil(() => handler.InvocationCount == 2, TimeSpan.FromSeconds(2));
+            handler.Release();
+
+            await Task.WhenAll(firstFetch, secondFetch);
+
+            Assert.That(handler.InvocationCount, Is.EqualTo(2));
         }
 
         private static WikiDataClient BuildClient(
