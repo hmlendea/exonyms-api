@@ -5,5 +5,9 @@ namespace ExonymsAPI.Configuration
         public static string SectionName => "wikiDataSettings";
 
         public int MaxRetries { get; set; } = 3;
+
+        public double RequestsPerSecond { get; set; } = 1;
+
+        public int CacheDurationSeconds { get; set; } = 86400;
     }
 }

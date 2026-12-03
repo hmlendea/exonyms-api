@@ -8,6 +8,7 @@ using NuciLog.Configuration;
 using NuciLog.Core;
 
 using ExonymsAPI.Client.TransliterationAPI;
+using ExonymsAPI.Client.WikiData;
 using ExonymsAPI.Configuration;
 using ExonymsAPI.Service;
 using ExonymsAPI.Service.Gatherers;
@@ -46,6 +47,7 @@ namespace ExonymsAPI
                 .AddSingleton<INameConstructor, NameConstructor>()
                 .AddSingleton<IGeoNamesGatherer, GeoNamesGatherer>()
                 .AddSingleton<IWikiDataGatherer, WikiDataGatherer>()
+                .AddSingleton<IWikiDataClient, WikiDataClient>()
                 .AddTransient<ITransliterationApiClient, TransliterationApiClient>()
                 .AddTransient<INuciApiClient>(provider => new NuciApiClient(provider.GetRequiredService<TransliterationSettings>().TransliterationApiBaseUrl))
                 .AddTransient<ILogger, NuciLogger>();

@@ -64,7 +64,8 @@ The Exonyms API implements a layered error handling strategy using the NuciAPI m
 
 | Error Type | Exception | Handling | HTTP Status |
 |------------|-----------|----------|-------------|
-| HTTP 4xx/5xx | `HttpRequestException` | Propagate | 500 |
+| HTTP 4xx/5xx | `HttpRequestException` | Propagate | 503 |
+| HTTP 429 (after retries) | `HttpRequestException` | Propagate (retryable) | 503 |
 | JSON parse error | `JsonReaderException` | Propagate | 500 |
 | Missing entity | Returns empty Location | Silent | 200 |
 | Missing labels | Empty Names | Silent | 200 |
@@ -317,7 +318,7 @@ public async Task<string> Transliterate(string languageCode, string text)
 
 ### Current State
 
-**No retry logic** implemented for external API calls.
+`WikiDataGatherer` retries `HTTP 429 Too Many Requests` up to `WikiDataSettings.MaxRetries` times. Each retry delay is taken from the response `Retry-After` header when present (as a delta-seconds or HTTP-date value, capped at 60 seconds); otherwise the delay is exponential backoff (`2^attempt` seconds) with added jitter. After the retries are exhausted the gatherer logs a warning and throws an `HttpRequestException` carrying the `429` status, which the exception-handling middleware surfaces to the client as a retryable `503 SERVICE_DEPENDENCY_UNAVAILABLE` response. Other external API calls (GeoNames, transliteration) are not retried.
 
 ### Recommended Retry Strategy
 

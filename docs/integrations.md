@@ -284,8 +284,8 @@ string languageCode = Regex.Replace(sitelink.Key, @"(news|quote|source|voyage|wi
    - Add API keys for external services
 
 2. **Caching layer**
-   - Cache external API responses
-   - Reduce external calls per request
+   - WikiData entity responses are cached in memory and revalidated with entity tags
+   - Extend caching to GeoNames and the full response
 
 3. **Circuit breaker pattern**
    - Detect and handle external service failures
@@ -339,7 +339,8 @@ The Exonyms API successfully integrates with multiple external systems to provid
 - **Multiple sources**: WikiData (labels) + GeoNames (alternate names)
 - **Processing pipeline**: Transliteration → Normalisation → Construction → Fallbacks
 - **Error resilience**: Graceful degradation on external failures
-- **No caching**: Every request hits external APIs
+- **WikiData caching**: Entity documents cached in memory and revalidated with entity tags
+- **Other sources uncached**: GeoNames and transliteration still hit external APIs on every request
 - **Hardcoded credentials**: Security consideration for future improvement
 
 Integration strategy balances comprehensive data coverage with resilience to external service failures.

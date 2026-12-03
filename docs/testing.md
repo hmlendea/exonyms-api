@@ -20,9 +20,14 @@ The production application is a single assembly, loaded once for the architectur
 ```
 ExonymsAPI.UnitTests/
 ├── ExonymsAPI.UnitTests.csproj
-├── Client/
-│   └── TransliterationAPI/
-│       └── TransliterationApiClientTests.cs
+│   ├── Client/
+│   │   ├── TransliterationAPI/
+│   │   │   └── TransliterationApiClientTests.cs
+│   │   └── WikiData/
+│   │       ├── RecordingHttpMessageHandler.cs
+│   │       ├── SequencedHttpMessageHandler.cs
+│   │       ├── StubHttpMessageHandler.cs
+│   │       └── WikiDataClientTests.cs
 └── Service/
     ├── Constructors/
     │   └── NameConstructorTests.cs
@@ -142,22 +147,36 @@ var service = new ExonymsService(
 - Handling missing alternate names
 - Transliteration integration
 
-#### WikiDataGathererTests
+#### WikiDataClientTests
 
-**File**: `ExonymsAPI.UnitTests/Gatherers/WikiDataGathererTests.cs`
+**Files**: `ExonymsAPI.UnitTests/Client/WikiData/WikiDataClientTests.cs`, `ExonymsAPI.UnitTests/Client/WikiData/*HttpMessageHandler.cs`
 
 **Coverage**:
-- JSON parsing
-- Label extraction
-- Sitelink parsing
-- Language code extraction from sitelinks
+- Canonical EntityData URI construction and raw JSON return
+- Fresh-cache hits and disabled/expired cache behaviour
+- ETag conditional requests and `304 Not Modified` reuse
+- ETag preservation when a `304` omits the header
+- Changed entity replacement and new ETag propagation
+- Cached fallback on exhausted `429` responses
+- `429` propagation without a cache entry
+- `Retry-After` delta and HTTP-date handling, including past dates
+- Exponential-backoff fallback when `Retry-After` is absent
+- Non-success status propagation for 400, 404, 429, 500 and 502
+- Positive, zero and negative outbound throttle settings
+- Multiple entity identifier URI values
 
-**Key Test Cases**:
-- Parsing valid WikiData JSON
-- Extracting labels in all languages
-- Extracting language codes from sitelinks
-- Handling missing entities
-- Handling missing labels/sitelinks
+#### WikiDataGathererTests
+
+**File**: `ExonymsAPI.UnitTests/Service/Gatherers/WikiDataGathererTests.cs`
+
+**Coverage**:
+- JSON parsing and default-name extraction/normalisation
+- Label extraction, transliteration and normalisation
+- Empty labels and labels without English defaults
+- Sitelink suffix removal for wiki, news, quote, source and voyage
+- Sitelink transliteration, duplicate-language handling and empty values
+- Client identifier forwarding
+- Success and failure logging, including exception rethrow
 
 ## Test Data
 
@@ -236,7 +255,10 @@ ExonymsAPI.IntegrationTests/
 ├── ExonymsControllerCorsTests.cs
 ├── ExonymsControllerIntegrationTests.cs
 ├── ExonymsFailureHandlingTests.cs
-└── ExonymsResponseContractTests.cs
+├── ExonymsResponseContractTests.cs
+├── QueuedCountingHttpMessageHandler.cs
+├── WikiDataApiFactory.cs
+└── WikiDataCachingIntegrationTests.cs
 ```
 
 ### Test Framework
@@ -259,11 +281,25 @@ Custom `WebApplicationFactory<Program>` that:
 - Manually registers configuration settings (`SecuritySettings`, `TransliterationSettings`, `NuciLoggerSettings`)
 - Calls `AddCustomServices()` to register application services
 - Forces the `Production` environment so the developer exception page is not mounted and failures flow through the exception-handling middleware
-- Replaces real external dependencies with Moq mocks:
-  - `IGeoNamesGatherer` → returns test data for "310350", an empty location for "invalid", and throws for "613" and "873"
-  - `IWikiDataGatherer` → returns test data for "Q310350" and throws for "Q613"
-  - `ITransliterationApiClient` → returns "TransliteratedText"
-- Configures middleware pipeline: exception handling, HTTPS redirection, routing, authorization, controller mapping
+- Replaces the real `IWikiDataGatherer` with the real `WikiDataGatherer`
+- Injects a test `IWikiDataClient` using a controllable `HttpMessageHandler`
+- Configures cache duration, retry count and throttle rate per test
+- Uses a real HTTP pipeline and the production exception-handling middleware
+- Replaces only transliteration with a deterministic mock
+- Configures middleware pipeline: exception handling, routing, authorization, controller mapping
+
+### WikiDataCachingIntegrationTests
+
+**Files**: `ExonymsAPI.IntegrationTests/WikiDataCachingIntegrationTests.cs`, `WikiDataApiFactory.cs`, `QueuedCountingHttpMessageHandler.cs`
+
+**Coverage**:
+- Real controller → service → gatherer → `WikiDataClient` pipeline
+- Fresh in-memory cache prevents duplicate origin requests
+- `304 Not Modified` returns the cached value
+- Changed origin entity replaces cached data
+- Uncached upstream 429 and non-success responses become service dependency errors
+- Stale cached data is returned during a rate-limit response
+- Successful cached responses include the HMAC signature
 
 ### ExonymsControllerIntegrationTests
 
@@ -273,59 +309,10 @@ Custom `WebApplicationFactory<Program>` that:
 - Empty request → 400 Bad Request
 - Only GeoNamesId → 200 OK with GeoNames exonyms
 - Only WikiDataId → 200 OK with WikiData exonyms
-- Both IDs → 200 OK with merged exonyms (WikiData precedence for default name)
+- Both IDs → 200 OK with merged exonyms
 - Invalid GeoNamesId → 200 OK with empty result
 
-**Key Test Cases**:
-```csharp
-[Test]
-public async Task GivenEmptyRequest_WhenGetExonyms_ThenReturnsBadRequest()
-{
-    HttpResponseMessage response = await client.GetAsync("/exonyms");
-    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-}
-
-[Test]
-public async Task GivenOnlyGeoNamesId_WhenGetExonyms_ThenReturnsOkWithExonyms()
-{
-    HttpResponseMessage response = await client.GetAsync("/exonyms?geoNamesId=310350");
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
-    string content = await response.Content.ReadAsStringAsync();
-    content.Should().Contain("GeoNamesDefault");
-}
-
-[Test]
-public async Task GivenOnlyWikiDataId_WhenGetExonyms_ThenReturnsOkWithExonyms()
-{
-    HttpResponseMessage response = await client.GetAsync("/exonyms?wikiDataId=Q310350");
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
-    string content = await response.Content.ReadAsStringAsync();
-    content.Should().Contain("WikiDataDefault");
-}
-
-[Test]
-public async Task GivenBothIds_WhenGetExonyms_ThenReturnsOkWithMergedExonyms()
-{
-    HttpResponseMessage response = await client.GetAsync("/exonyms?geoNamesId=310350&wikiDataId=Q310350");
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
-    string content = await response.Content.ReadAsStringAsync();
-    content.Should().Contain("WikiDataDefault");
-    content.Should().Contain("GermanValue");
-    content.Should().Contain("FrenchValue");
-    content.Should().Contain("gmh");
-}
-
-[Test]
-public async Task GivenInvalidGeoNamesId_WhenGetExonyms_ThenReturnsOkWithEmptyResult()
-{
-    HttpResponseMessage response = await client.GetAsync("/exonyms?geoNamesId=invalid");
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
-    string content = await response.Content.ReadAsStringAsync();
-    content.Should().Contain("success");
-}
-```
-
-**Assertion Strategy**: Tests assert raw JSON strings rather than deserializing to `GetExonymsResponse` because the `Name` model uses a parameterized constructor incompatible with `System.Text.Json` deserialization.
+**Assertion Strategy**: Tests assert raw JSON strings rather than deserialising to `GetExonymsResponse` because the `Name` model uses a parameterised constructor incompatible with `System.Text.Json` deserialisation.
 
 ### ExonymsResponseContractTests
 
@@ -470,7 +457,9 @@ transliterationApiClient
 | NameConstructor | High | gmh rules tested |
 | GeoNamesGatherer | Medium | XML parsing tested |
 | WikiDataGatherer | Medium | JSON parsing tested |
-| ExonymsController | Low | Coverage through HTTP integration tests |
+- `ExonymsController` → WikiData cache and transport integration coverage
+- `WikiDataClient` → cache, ETag, retry and throttle branch coverage
+- `WikiDataGatherer` → parsing, labels, sitelinks and logging branch coverage
 
 ### Coverage Gaps
 

@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading;
+using System.Threading.Tasks;
+
+using NuciWeb.HTTP;
+
+using ExonymsAPI.Configuration;
+
+namespace ExonymsAPI.Client.WikiData
+{
+    public sealed class WikiDataClient(WikiDataSettings wikiDataSettings, HttpClient httpClient) : IWikiDataClient
+    {
+        private static string EntityEndpointFormat => "https://wikidata.org/wiki/Special:EntityData/{0}.json";
+
+        private readonly SemaphoreSlim throttleGate = new(1, 1);
+        private readonly ConcurrentDictionary<string, WikiDataEntityCacheEntry> cache = new();
+
+        private DateTime lastRequestTime = DateTime.MinValue;
+
+        public WikiDataClient(WikiDataSettings wikiDataSettings)
+            : this(wikiDataSettings, HttpClientCreator.Create())
+        {
+        }
+
+        public async Task<string> GetEntityJsonAsync(string wikiDataId)
+        {
+            cache.TryGetValue(wikiDataId, out WikiDataEntityCacheEntry cachedEntry);
+
+            if (IsFresh(cachedEntry))
+            {
+                return cachedEntry.Json;
+            }
+
+            return await FetchEntityAsync(wikiDataId, cachedEntry);
+        }
+
+        private bool IsFresh(WikiDataEntityCacheEntry cachedEntry)
+        {
+            if (cachedEntry is null)
+            {
+                return false;
+            }
+
+            if (wikiDataSettings.CacheDurationSeconds <= 0)
+            {
+                return false;
+            }
+
+            TimeSpan age = DateTime.UtcNow - cachedEntry.StoredAt;
+
+            return age < TimeSpan.FromSeconds(wikiDataSettings.CacheDurationSeconds);
+        }
+
+        private async Task<string> FetchEntityAsync(string wikiDataId, WikiDataEntityCacheEntry cachedEntry)
+        {
+            string requestUri = string.Format(EntityEndpointFormat, wikiDataId);
+            int maxRetries = wikiDataSettings.MaxRetries;
+            int attempt = 0;
+            HttpResponseMessage response;
+
+            for (;;)
+            {
+                attempt++;
+                response = await SendAsync(requestUri, cachedEntry?.EntityTag);
+
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt <= maxRetries)
+                {
+                    await Task.Delay(GetRetryDelay(response, attempt));
+                    continue;
+                }
+
+                break;
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotModified && cachedEntry is not null)
+            {
+                string entityTag = response.Headers.ETag?.Tag;
+                if (string.IsNullOrWhiteSpace(entityTag))
+                {
+                    entityTag = cachedEntry.EntityTag;
+                }
+
+                StoreEntity(wikiDataId, cachedEntry.Json, entityTag);
+
+                return cachedEntry.Json;
+            }
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                if (cachedEntry is not null)
+                {
+                    return cachedEntry.Json;
+                }
+
+                throw new HttpRequestException(
+                    $"WikiData rate-limited the request for '{wikiDataId}' after {maxRetries} retries.",
+                    null,
+                    HttpStatusCode.TooManyRequests);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"Failed to retrieve the WikiData entry for '{wikiDataId}': {response.StatusCode}",
+                    null,
+                    response.StatusCode);
+            }
+
+            string json = await response.Content.ReadAsStringAsync();
+            StoreEntity(wikiDataId, json, response.Headers.ETag?.Tag);
+
+            return json;
+        }
+
+        private void StoreEntity(string wikiDataId, string json, string entityTag)
+        {
+            cache[wikiDataId] = new WikiDataEntityCacheEntry
+            {
+                Json = json,
+                EntityTag = entityTag,
+                StoredAt = DateTime.UtcNow
+            };
+        }
+
+        private async Task<HttpResponseMessage> SendAsync(string requestUri, string entityTag)
+        {
+            await throttleGate.WaitAsync();
+
+            try
+            {
+                await ApplyThrottleDelay();
+
+                lastRequestTime = DateTime.UtcNow;
+
+                using HttpRequestMessage request = new(HttpMethod.Get, requestUri);
+
+                if (!string.IsNullOrWhiteSpace(entityTag))
+                {
+                    request.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(entityTag));
+                }
+
+                return await httpClient.SendAsync(request);
+            }
+            finally
+            {
+                throttleGate.Release();
+            }
+        }
+
+        private async Task ApplyThrottleDelay()
+        {
+            if (wikiDataSettings.RequestsPerSecond <= 0)
+            {
+                return;
+            }
+
+            TimeSpan minimumInterval = TimeSpan.FromSeconds(1d / wikiDataSettings.RequestsPerSecond);
+            TimeSpan sinceLastRequest = DateTime.UtcNow - lastRequestTime;
+
+            if (sinceLastRequest >= minimumInterval)
+            {
+                return;
+            }
+
+            await Task.Delay(minimumInterval - sinceLastRequest);
+        }
+
+        private static TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+        {
+            TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
+
+            if (retryAfter is null && response.Headers.RetryAfter?.Date is DateTimeOffset retryDate)
+            {
+                retryAfter = retryDate - DateTimeOffset.UtcNow;
+            }
+
+            if (retryAfter is TimeSpan delay && delay > TimeSpan.Zero)
+            {
+                return delay;
+            }
+
+            double baseDelay = Math.Pow(2, attempt);
+            double jitter = Random.Shared.NextDouble();
+
+            return TimeSpan.FromSeconds(baseDelay + jitter);
+        }
+    }
+}

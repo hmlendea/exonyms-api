@@ -229,7 +229,7 @@ var constructed = response.Names
 
 ## Caching Behaviour
 
-**Server-side**: None. Every request hits external APIs.
+**Server-side**: WikiData entity documents are cached in memory by the shared `WikiDataClient`. Entries younger than `WikiDataSettings.CacheDurationSeconds` (default 24 hours) are served directly; older entries are revalidated with an `If-None-Match` request and only replaced when the origin returns a changed entity. GeoNames, transliteration and the full response are not cached.
 
 **Client-side recommended**:
 - Cache by `(geoNamesId, wikiDataId)` key

@@ -112,7 +112,7 @@ NuciApiController.ProcessRequest(request, handler, NuciApiAuthorisation.None)
     ├── Execute handler delegate:
     │   │
     │   ▼
-    │   exonymsService.Gather(geoNamesId, wikiDataId).Result
+    │   await exonymsService.Gather(geoNamesId, wikiDataId)
     │   │
     │   ├── ExonymsService.Gather() → Location (detailed in exonym-gathering.md)
     │   │
@@ -207,13 +207,19 @@ Return JSON error response
 
 ```csharp
 [HttpGet]
-public ActionResult Get([FromQuery] GetExonymsRequest request)
-    => ProcessRequest(
+public async Task<ActionResult> Get([FromQuery] GetExonymsRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.GeoNamesId) && string.IsNullOrWhiteSpace(request.WikiDataId))
+    {
+        return BadRequest(NuciApiErrorResponse.FromMessage("At least one of geoNamesId or wikiDataId must be provided."));
+    }
+
+    return await ProcessRequest(
         request,
-        () =>
+        async () =>
         {
-            // 1. Call service (blocking .Result on async)
-            Location exonyms = exonymsService.Gather(request.GeoNamesId, request.WikiDataId).Result;
+            // 1. Await the service call
+            Location exonyms = await exonymsService.Gather(request.GeoNamesId, request.WikiDataId);
 
             // 2. Map to response DTO
             GetExonymsResponse response = new()
@@ -228,6 +234,7 @@ public ActionResult Get([FromQuery] GetExonymsRequest request)
             return response;
         },
         NuciApiAuthorisation.None);
+}
 ```
 
 ### ProcessRequest (NuciApiController)

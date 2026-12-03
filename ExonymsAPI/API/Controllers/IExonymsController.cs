@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 using Microsoft.AspNetCore.Mvc;
 
 using ExonymsAPI.API.Requests;
@@ -14,6 +16,6 @@ namespace ExonymsAPI.API.Controllers
         /// </summary>
         /// <param name="request">The exonym gathering request.</param>
         /// <returns>The response carrying the gathered exonyms.</returns>
-        ActionResult Get(GetExonymsRequest request);
+        Task<ActionResult> Get(GetExonymsRequest request);
     }
 }

@@ -17,7 +17,7 @@ Kestrel Server
     │
     └── Request Processing
         ├── Middleware pipeline (synchronous per request)
-        ├── Controller action (synchronous, blocking .Result)
+        ├── Controller action (asynchronous, awaited service call)
         └── Service layer (async/await)
 ```
 
@@ -29,7 +29,8 @@ Kestrel Server
 | `NameNormaliser` | Singleton | Thread-safe (stateless) |
 | `NameConstructor` | Singleton | Thread-safe (stateless) |
 | `GeoNamesGatherer` | Singleton | Not thread-safe (HttpClient per call) |
-| `WikiDataGatherer` | Singleton | Not thread-safe (HttpClient per call) |
+| `WikiDataGatherer` | Singleton | Thread-safe (delegates to shared throttled client) |
+| `WikiDataClient` | Singleton | Thread-safe (serialised by semaphore) |
 | `TransliterationApiClient` | Transient | Thread-safe (stateless) |
 | `NuciApiClient` | Transient | Thread-safe (stateless) |
 | `NuciLogger` | Transient | Thread-safe (stateless) |
@@ -69,9 +70,16 @@ Kestrel Server
 
 **WikiDataGatherer**:
 - Singleton: shared across all requests
-- Creates new `HttpClient` per `Gather()` call
-- No shared mutable state between calls
+- Delegates HTTP to the singleton `WikiDataClient`
+- No shared mutable state of its own
 - **Safe in practice**: each call is independent
+
+**WikiDataClient**:
+- Singleton: shared across all requests
+- Holds one `HttpClient`, a `SemaphoreSlim` gate, the last-request timestamp and an entity cache
+- Serialises requests and spaces them by `WikiDataSettings.RequestsPerSecond`
+- Serves entity documents from the in-memory cache and revalidates stale entries with `If-None-Match`
+- **Thread-safe**: concurrent callers wait on the gate; the cache is a `ConcurrentDictionary`
 
 ## Concurrency Patterns
 
@@ -88,7 +96,7 @@ Multiple HTTP Requests
 
 Each request:
 1. Creates its own `Location` object
-2. Calls gatherers (which create their own `HttpClient`)
+2. Calls gatherers (GeoNames creates an `HttpClient`; WikiData uses the shared throttled client)
 3. Processes names independently
 4. Returns response
 
@@ -101,33 +109,28 @@ Each request:
 // In GeoNamesGatherer
 private readonly HttpClient httpClient = new HttpClient();
 
-// In WikiDataGatherer
-private readonly HttpClient httpClient = new HttpClient();
+// In WikiDataClient (singleton, injected into WikiDataGatherer)
+private readonly HttpClient httpClient = HttpClientCreator.Create();
+private readonly SemaphoreSlim throttleGate = new(1, 1);
 ```
 
-**Issues**:
-- `HttpClient` instances are not disposed (memory leak over time)
-- No connection pooling
-- No retry policies
-- No circuit breaker
+**Notes**:
+- WikiData traffic goes through a single shared `HttpClient`, serialised by a `SemaphoreSlim` and spaced by `WikiDataSettings.RequestsPerSecond`
+- GeoNames still creates a `new HttpClient()` per call
+- `HttpClientCreator` supplies a browser user agent; the client is never disposed
+
+**Remaining Issues**:
+- GeoNames `HttpClient` instances are not disposed
+- GeoNames has no connection pooling or retry policy
 
 **Recommendation**: Use `IHttpClientFactory` for proper lifecycle management.
 
 ### Blocking Calls
 
-**Current Implementation**:
+**Resolved**: The controller action is now asynchronous and awaits the service call directly, so no blocking `.Result` call remains in the request path.
+
 ```csharp
 // In ExonymsController
-Location exonyms = exonymsService.Gather(request.GeoNamesId, request.WikiDataId).Result;
-```
-
-**Issues**:
-- `.Result` blocks the request thread
-- Can cause thread pool starvation under load
-- Potential deadlock in certain contexts
-
-**Recommendation**: Use `await` instead of `.Result`:
-```csharp
 Location exonyms = await exonymsService.Gather(request.GeoNamesId, request.WikiDataId);
 ```
 
@@ -161,7 +164,7 @@ public async Task<Location> Gather(int? geoNamesId, string wikiDataId)
 // Gatherers
 public async Task<Location> Gather(string wikiDataId)
 {
-    string json = await httpClient.GetStringAsync(url);
+    string json = await wikiDataClient.GetEntityJsonAsync(wikiDataId);
     // ...
 }
 ```
@@ -171,18 +174,18 @@ public async Task<Location> Gather(string wikiDataId)
 ```
 Controller.Get()
     │
-    ├── .Result (blocking)
+    ├── await ProcessRequest(...)
     │
     ▼
 ExonymsService.Gather()
     │
     ├── await WikiDataGatherer.Gather()
-    │   ├── await HttpClient.GetStringAsync()
+    │   ├── await WikiDataClient.GetEntityJsonAsync()
     │   ├── await TransliterationApiClient.Transliterate() (per name)
     │   └── await NameNormaliser.Normalise() (per name)
     │
     ├── await GeoNamesGatherer.Gather()
-    │   ├── await HttpClient.GetStringAsync()
+    │   ├── await WikiDataClient.GetEntityJsonAsync()
     │   ├── await TransliterationApiClient.Transliterate() (per name)
     │   └── await NameNormaliser.Normalise() (per name)
     │
@@ -216,9 +219,9 @@ await Task.WhenAll(wikiDataTask, geoNamesTask);
 
 ### Connection Pooling
 
-**Current**: No connection pooling (new `HttpClient` per gatherer)
+**Current**: WikiData uses a shared singleton `HttpClient` behind an outbound throttle; GeoNames still creates a `new HttpClient` per call.
 
-**Recommendation**: Use `IHttpClientFactory` with named/typed clients.
+**Recommendation**: Adopt `IHttpClientFactory` for GeoNames as well (named/typed clients).
 
 ## Scalability
 
@@ -241,8 +244,7 @@ await Task.WhenAll(wikiDataTask, geoNamesTask);
 
 **Bottlenecks**:
 1. External API calls (WikiData, GeoNames, Transliteration)
-2. Blocking `.Result` calls
-3. `HttpClient` creation per request
+2. `HttpClient` creation per request for GeoNames
 
 **Metrics to Monitor**:
 - Request latency
@@ -290,21 +292,7 @@ public async Task Gather_ConcurrentRequests_ReturnsCorrectResults()
 
 ## Deadlock Prevention
 
-### Current Risk
-
-```csharp
-// Controller uses .Result which can deadlock
-Location exonyms = exonymsService.Gather(...).Result;
-```
-
-**Risk**: In ASP.NET Core, `.Result` can cause deadlocks if the async method doesn't complete synchronously.
-
-**Mitigation**: The current code works because:
-- `HttpClient.GetStringAsync()` completes asynchronously
-- The thread pool can handle the blocking
-- No `SynchronizationContext` in ASP.NET Core (unlike ASP.NET)
-
-**Recommendation**: Use `await` to eliminate risk entirely.
+The controller action awaits `ExonymsService.Gather()` directly. The request path has no synchronous wait on that task.
 
 ## Memory Management
 
@@ -346,16 +334,14 @@ Location exonyms = exonymsService.Gather(...).Result;
 
 **Bottlenecks**:
 1. External API calls (300-800ms per request)
-2. Blocking `.Result` calls
-3. `HttpClient` creation overhead
+2. GeoNames `HttpClient` creation overhead
 
 ## Recommendations
 
 ### Immediate
 
-1. **Replace `.Result` with `await`** in controller
-2. **Use `IHttpClientFactory`** for HTTP client management
-3. **Add parallel execution** for WikiData/GeoNames gathering
+1. **Use `IHttpClientFactory`** for GeoNames HTTP client management
+2. **Add parallel execution** for WikiData/GeoNames gathering
 
 ### Short-term
 

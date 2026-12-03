@@ -1,15 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 using NuciLog.Core;
-using NuciWeb.HTTP;
 
 using ExonymsAPI.Client.TransliterationAPI;
-using ExonymsAPI.Configuration;
+using ExonymsAPI.Client.WikiData;
 using ExonymsAPI.Logging;
 using ExonymsAPI.Service.Models;
 using ExonymsAPI.Service.Processors;
@@ -19,7 +17,7 @@ namespace ExonymsAPI.Service.Gatherers
     public sealed class WikiDataGatherer(
         INameNormaliser nameNormaliser,
         ITransliterationApiClient transliterationApiClient,
-        WikiDataSettings wikiDataSettings,
+        IWikiDataClient wikiDataClient,
         ILogger logger) : IWikiDataGatherer
     {
         public const string DefaultNameLanguageCode = "en";
@@ -65,41 +63,7 @@ namespace ExonymsAPI.Service.Gatherers
         {
             Location location = new();
 
-            using HttpClient client = HttpClientCreator.Create();
-
-            int maxRetries = wikiDataSettings.MaxRetries;
-            int attempt = 0;
-            HttpResponseMessage response;
-
-            for (;;)
-            {
-                attempt++;
-                response = await client.GetAsync($"https://wikidata.org/wiki/Special:EntityData/{wikiDataId}.json");
-
-                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && attempt <= maxRetries)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
-                    continue;
-                }
-
-                break;
-            }
-
-            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-            {
-                logger.Warn(
-                    MyOperation.GatherWikiDataExonyms,
-                    $"WikiData rate-limited after {maxRetries} retries; returning empty location.");
-
-                return location;
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new HttpRequestException($"Failed to retrieve the WikiData entry for '{wikiDataId}': {response.StatusCode}");
-            }
-
-            string json = await response.Content.ReadAsStringAsync();
+            string json = await wikiDataClient.GetEntityJsonAsync(wikiDataId);
 
             JsonNode data = JsonNode.Parse(json);
             JsonObject entities = data["entities"].AsObject();

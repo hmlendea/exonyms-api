@@ -32,8 +32,10 @@ This document complements the root [ARCHITECTURE.md](../ARCHITECTURE.md) with im
 │        └── German Middle High German transformations           │
 ├─────────────────────────────────────────────────────────────────┤
 │  External Clients                                               │
-│  └── ITransliterationApiClient → TransliterationApiClient      │
-│        └── HTTP → Transliteration API (NuciAPI)                │
+│  ├── ITransliterationApiClient → TransliterationApiClient      │
+│  │     └── HTTP → Transliteration API (NuciAPI)                │
+│  └── IWikiDataClient → WikiDataClient (singleton, throttled)   │
+│        └── HTTP → wikidata.org                                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
 

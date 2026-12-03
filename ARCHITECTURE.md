@@ -298,7 +298,7 @@ flowchart LR
 | `Location` | `ExonymsService` | In-memory object graph (`DefaultName` + `Dictionary<string, Name>`) | Created per request; no persistence |
 | `Name` | `ExonymsService` | In-memory object (`OriginalValue`, `Value`, `Comment`) | Created per request; no persistence |
 | GeoNames XML | `GeoNamesGatherer` | Streamed HTTP response → `XDocument` | Per request; not cached |
-| WikiData JSON | `WikiDataGatherer` | Streamed HTTP response → `JObject` | Per request; not cached |
+| WikiData JSON | `WikiDataClient` | In-memory entity cache (`ConcurrentDictionary`) keyed by entity ID, revalidated with entity tags | Until `WikiDataSettings.CacheDurationSeconds` (default 24h), then revalidated |
 | Transliteration cache | None | N/A | No caching implemented |
 | HMAC key | `SecuritySettings` | Configuration (env var / appsettings) | Loaded at startup; rotated manually |
 
