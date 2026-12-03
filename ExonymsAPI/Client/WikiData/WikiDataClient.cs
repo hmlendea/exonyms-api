@@ -36,7 +36,7 @@ namespace ExonymsAPI.Client.WikiData
         {
             cacheStore.TryGetEntity(wikiDataId, out WikiDataEntityCacheEntry? cachedEntry);
 
-            if (IsFresh(cachedEntry))
+            if (cachedEntry is not null && IsFresh(cachedEntry))
             {
                 return cachedEntry.Json;
             }
@@ -143,10 +143,11 @@ namespace ExonymsAPI.Client.WikiData
 
             if (response.StatusCode == HttpStatusCode.NotModified && cachedEntry is not null)
             {
-                string entityTag = response.Headers.ETag?.Tag;
-                if (string.IsNullOrWhiteSpace(entityTag))
+                string entityTag = cachedEntry.EntityTag;
+
+                if (response.Headers.ETag is EntityTagHeaderValue responseEntityTag)
                 {
-                    entityTag = cachedEntry.EntityTag;
+                    entityTag = responseEntityTag.Tag;
                 }
 
                 StoreEntity(wikiDataId, cachedEntry.Json, entityTag);
@@ -178,7 +179,7 @@ namespace ExonymsAPI.Client.WikiData
             }
 
             string json = await response.Content.ReadAsStringAsync();
-            StoreEntity(wikiDataId, json, response.Headers.ETag?.Tag);
+            StoreEntity(wikiDataId, json, response.Headers.ETag?.Tag ?? string.Empty);
 
             return json;
         }
@@ -196,7 +197,7 @@ namespace ExonymsAPI.Client.WikiData
             cacheStore.RemoveRateLimit(wikiDataId);
         }
 
-        private async Task<HttpResponseMessage> SendAsync(string requestUri, string entityTag)
+        private async Task<HttpResponseMessage> SendAsync(string requestUri, string? entityTag)
         {
             await throttleGate.WaitAsync();
 

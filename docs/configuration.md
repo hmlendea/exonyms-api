@@ -31,7 +31,7 @@
 |-------|-----------|------------|
 | `TransliterationSettings` | `ExonymsAPI.Configuration` | `TransliterationApiBaseUrl` (string) |
 | `SecuritySettings` | `ExonymsAPI.Configuration` | `HmacSigningKey` (string) |
-| `WikiDataSettings` | `ExonymsAPI.Configuration` | `MaxRetries` (int, default `3`), `MaxRetryDelaySeconds` (double, default `60`), `NegativeCacheDurationSeconds` (double, default `60`), `CacheDirectory` (nullable string), `RequestsPerSecond` (double, default `1`), `CacheDurationSeconds` (int, default `86400`) |
+| `WikiDataSettings` | `ExonymsAPI.Configuration` | `MaxRetries` (int, default `3`), `MaxRetryDelaySeconds` (double, default `60`), `NegativeCacheDurationSeconds` (double, default `60`), `CacheFile` (nullable string), `RequestsPerSecond` (double, default `1`), `CacheDurationSeconds` (int, default `86400`) |
 | `NuciLoggerSettings` | `NuciLog.Configuration` | `LogFilePath` (string), `IsFileOutputEnabled` (bool) |
 
 ## Configuration Sources & Precedence
@@ -60,7 +60,7 @@ ASP.NET Core configuration builder applies in order; later sources override earl
 | `WikiDataSettings:MaxRetries` | `3` | Retries performed after a WikiData HTTP 429 before the failure is surfaced; each retry honours the `Retry-After` header, falling back to exponential backoff with jitter |
 | `WikiDataSettings:MaxRetryDelaySeconds` | `60` | Upper bound in seconds applied to the delay before each WikiData retry; an excessive `Retry-After` value is capped to this value (values `<= 0` disable the cap) |
 | `WikiDataSettings:NegativeCacheDurationSeconds` | `60` | Suppression window after an exhausted WikiData HTTP 429; repeated requests for the same uncached entity fail fast without contacting the origin (values `<= 0` disable negative caching) |
-| `WikiDataSettings:CacheDirectory` | unset | Directory for a file-backed WikiData entity cache that survives restarts; when unset, the cache stays in memory |
+| `WikiDataSettings:CacheFile` | unset | Path of a file-backed WikiData entity cache that survives restarts, persisted through the NuciDAL JSON repository; when unset, the cache stays in memory |
 | `WikiDataSettings:RequestsPerSecond` | `1` | Maximum outbound WikiData requests per second, enforced across the process by the shared `WikiDataClient` throttle (values `<= 0` disable throttling) |
 | `WikiDataSettings:CacheDurationSeconds` | `86400` | Lifetime in seconds of a cached WikiData entity response before it is revalidated with the origin using its entity tag (values `<= 0` disable the fresh-cache fast path) |
 

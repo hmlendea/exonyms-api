@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 using NUnit.Framework;
@@ -17,11 +18,13 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         private const string EntityTag = "\"etag-1\"";
 
         private string cacheDirectory;
+        private string cacheFilePath;
 
         [SetUp]
         public void SetUp()
         {
             cacheDirectory = Path.Combine(Path.GetTempPath(), $"exonyms-wikidata-cache-{Guid.NewGuid():N}");
+            cacheFilePath = Path.Combine(cacheDirectory, "wikidata-cache.json");
         }
 
         [TearDown]
@@ -54,7 +57,7 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
 
             CreateStore().TryGetEntity(EntityIdentifier, out WikiDataEntityCacheEntry? cacheEntry);
 
-            Assert.That(cacheEntry!.StoredAt.ToUniversalTime(), Is.EqualTo(storedAt));
+            Assert.That(cacheEntry!.StoredAt, Is.EqualTo(storedAt));
         }
 
         [Test]
@@ -82,49 +85,48 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         }
 
         [Test]
-        public void GivenACorruptCacheFile_WhenReading_ThenNothingIsReturnedInsteadOfThrowing()
-        {
-            WriteCacheFile(EntityIdentifier, "{\"json\": [}");
-
-            bool wasFound = CreateStore().TryGetEntity(EntityIdentifier, out WikiDataEntityCacheEntry? cacheEntry);
-
-            Assert.That(wasFound, Is.False);
-            Assert.That(cacheEntry, Is.Null);
-        }
-
-        [Test]
-        public void GivenACorruptCacheFile_WhenStoringAnEntity_ThenTheCorruptFileIsReplaced()
-        {
-            WriteCacheFile(EntityIdentifier, "not json");
-
-            CreateStore().StoreEntity(EntityIdentifier, BuildEntry());
-
-            bool wasFound = CreateStore().TryGetEntity(EntityIdentifier, out WikiDataEntityCacheEntry? cacheEntry);
-
-            Assert.That(wasFound, Is.True);
-            Assert.That(cacheEntry!.Json, Is.EqualTo(EntityJson));
-        }
-
-        [Test]
-        public void GivenAMissingCacheDirectory_WhenStoringAnEntity_ThenTheDirectoryAndFileAreCreated()
+        public void GivenAMissingDirectory_WhenStoringAnEntity_ThenTheDirectoryAndFileAreCreated()
         {
             CreateStore().StoreEntity(EntityIdentifier, BuildEntry());
 
             Assert.That(Directory.Exists(cacheDirectory), Is.True);
-            Assert.That(File.Exists(Path.Combine(cacheDirectory, $"{EntityIdentifier}.json")), Is.True);
+            Assert.That(File.Exists(cacheFilePath), Is.True);
         }
 
         [Test]
-        public void GivenAStoredEntity_WhenStoringAgain_ThenNoTemporaryFileRemains()
+        public void GivenACacheFileInTheCollectionFormat_WhenReading_ThenTheEntitiesAreLoaded()
         {
+            WriteCacheFile(
+                "[{\"id\":\"Q123\",\"json\":\"{\\\"entities\\\":{}}\",\"entityTag\":\"\\\"etag-1\\\"\",\"storedAt\":\"2026-08-05T12:30:00.0000000Z\",\"rateLimitedUntil\":null}]");
+
+            bool wasFound = CreateStore().TryGetEntity(EntityIdentifier, out WikiDataEntityCacheEntry? cacheEntry);
+
+            Assert.That(wasFound, Is.True);
+            Assert.That(cacheEntry!.Json, Is.EqualTo("{\"entities\":{}}"));
+            Assert.That(cacheEntry.EntityTag, Is.EqualTo(EntityTag));
+            Assert.That(cacheEntry.StoredAt, Is.EqualTo(new DateTime(2026, 8, 5, 12, 30, 0, DateTimeKind.Utc)));
+        }
+
+        [Test]
+        public void GivenACorruptCacheFile_WhenReading_ThenReadingFailsInsteadOfReturningStaleData()
+        {
+            WriteCacheFile("{\"json\": [}");
+
             IWikiDataEntityCacheStore store = CreateStore();
-            store.StoreEntity(EntityIdentifier, BuildEntry());
-            store.StoreEntity(EntityIdentifier, BuildEntry());
 
-            string[] files = Directory.GetFiles(cacheDirectory);
+            Assert.Throws<JsonException>(() => store.TryGetEntity(EntityIdentifier, out _));
+        }
 
-            Assert.That(files, Has.Length.EqualTo(1));
-            Assert.That(Path.GetExtension(files[0]), Is.EqualTo(".json"));
+        [Test]
+        public void GivenAStoredEntity_WhenWriting_ThenTheFileContainsAnIndentedCamelCaseCollection()
+        {
+            CreateStore().StoreEntity(EntityIdentifier, BuildEntry());
+
+            string content = File.ReadAllText(cacheFilePath);
+
+            Assert.That(content, Does.StartWith("["));
+            Assert.That(content, Does.Contain("\"id\": \"Q123\""));
+            Assert.That(content, Does.Contain("\n"));
         }
 
         [Test]
@@ -137,7 +139,7 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
             bool wasFound = CreateStore().TryGetRateLimit(EntityIdentifier, out DateTime restoredSuppression);
 
             Assert.That(wasFound, Is.True);
-            Assert.That(restoredSuppression.ToUniversalTime(), Is.EqualTo(suppressedUntil));
+            Assert.That(restoredSuppression, Is.EqualTo(suppressedUntil));
         }
 
         [Test]
@@ -200,18 +202,18 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         [TestCase(null)]
         [TestCase("")]
         [TestCase("   ")]
-        public void GivenAMissingCacheDirectory_WhenConstructing_ThenAnExceptionIsThrown(string? configuredDirectory)
-            => Assert.Catch<ArgumentException>(() => new FileWikiDataEntityCacheStore(configuredDirectory));
+        public void GivenAMissingCacheFile_WhenConstructing_ThenAnExceptionIsThrown(string? configuredFilePath)
+            => Assert.Catch<ArgumentException>(() => new FileWikiDataEntityCacheStore(configuredFilePath));
 
         [Test]
-        public void GivenWikiDataSettingsWithACacheDirectory_WhenConstructing_ThenTheDirectoryIsUsed()
+        public void GivenWikiDataSettingsWithACacheFile_WhenConstructing_ThenTheFileIsUsed()
         {
-            WikiDataSettings wikiDataSettings = new() { CacheDirectory = cacheDirectory };
+            WikiDataSettings wikiDataSettings = new() { CacheFile = cacheFilePath };
 
             IWikiDataEntityCacheStore store = new FileWikiDataEntityCacheStore(wikiDataSettings);
             store.StoreEntity(EntityIdentifier, BuildEntry());
 
-            Assert.That(File.Exists(Path.Combine(cacheDirectory, $"{EntityIdentifier}.json")), Is.True);
+            Assert.That(File.Exists(cacheFilePath), Is.True);
         }
 
         [Test]
@@ -236,30 +238,21 @@ namespace ExonymsAPI.UnitTests.Client.WikiData
         [TestCase("Q123")]
         [TestCase("Q42")]
         [TestCase("Q310350")]
-        public void GivenAnIdentifier_WhenStoring_ThenTheFileIsNamedAfterTheIdentifier(string wikiDataId)
-        {
-            CreateStore().StoreEntity(wikiDataId, BuildEntry());
-
-            Assert.That(File.Exists(Path.Combine(cacheDirectory, $"{wikiDataId}.json")), Is.True);
-        }
-
-        [Test]
-        public void GivenAnIdentifierWithInvalidFileNameCharacters_WhenStoring_ThenNoExceptionIsThrown()
+        public void GivenAnIdentifier_WhenStoringAndReading_ThenTheSameIdentifierRoundTrips(string wikiDataId)
         {
             IWikiDataEntityCacheStore store = CreateStore();
+            store.StoreEntity(wikiDataId, BuildEntry());
 
-            store.StoreEntity("Q1/2", BuildEntry());
-
-            Assert.That(Directory.GetFiles(cacheDirectory), Is.Not.Empty);
+            Assert.That(CreateStore().TryGetEntity(wikiDataId, out _), Is.True);
         }
 
         private IWikiDataEntityCacheStore CreateStore()
-            => new FileWikiDataEntityCacheStore(cacheDirectory);
+            => new FileWikiDataEntityCacheStore(cacheFilePath);
 
-        private void WriteCacheFile(string wikiDataId, string content)
+        private void WriteCacheFile(string content)
         {
             Directory.CreateDirectory(cacheDirectory);
-            File.WriteAllText(Path.Combine(cacheDirectory, $"{wikiDataId}.json"), content);
+            File.WriteAllText(cacheFilePath, content);
         }
 
         private static WikiDataEntityCacheEntry BuildEntry()

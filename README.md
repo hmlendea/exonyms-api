@@ -137,7 +137,7 @@ The subsequent settings are recognised:
 | `WikiDataSettings` | `MaxRetries` | `integer` | `3` | No | Number of retries performed after a WikiData rate-limit response before the failure is surfaced as a service-dependency error. |
 | `WikiDataSettings` | `MaxRetryDelaySeconds` | `number` | `60` | No | Upper bound in seconds applied to the delay before each WikiData retry, so an excessive `Retry-After` value cannot stall a request (values `<= 0` disable the cap). |
 | `WikiDataSettings` | `NegativeCacheDurationSeconds` | `number` | `60` | No | Suppression window in seconds after an exhausted WikiData rate limit; repeated requests for the same uncached entity fail fast without contacting the origin (values `<= 0` disable negative caching). |
-| `WikiDataSettings` | `CacheDirectory` | `string` | — | No | Directory for a file-backed WikiData entity cache that survives restarts. Leave unset to keep the cache in memory. |
+| `WikiDataSettings` | `CacheFile` | `string` | — | No | Path of a file-backed WikiData entity cache that survives restarts, persisted through the NuciDAL JSON repository. Leave unset to keep the cache in memory. |
 | `WikiDataSettings` | `RequestsPerSecond` | `number` | `1` | No | Maximum outbound WikiData requests per second enforced by the shared throttle. |
 | `NuciLoggerSettings` | `LogFilePath` | `string` | `logfile.log` | No | Path for the log file. |
 | `NuciLoggerSettings` | `IsFileOutputEnabled` | `boolean` | `true` | No | Enables file logging. |
@@ -227,6 +227,7 @@ git push origin master --tags
 | `NuciAPI.Middleware.ExceptionHandling` | `1.0.3` | Runtime | Exception handling middleware. |
 | `NuciAPI.Middleware.Logging` | `1.0.3` | Runtime | Request logging middleware. |
 | `NuciAPI.Middleware.Security` | `1.0.6` | Runtime | Security middleware. |
+| `NuciDAL` | `4.3.1` | Runtime | JSON repository used for the optional file-backed WikiData cache. |
 | `NuciLog` | `1.2.3` | Runtime | Application logging. |
 | `NuciLog.Core` | `3.1.1` | Runtime | Logging configuration and implementation. |
 | `NuciSecurity.HMAC` | `4.1.5` | Runtime | HMAC response signing. |

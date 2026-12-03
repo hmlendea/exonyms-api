@@ -13,6 +13,7 @@
 | `NuciAPI.Middleware.ExceptionHandling` | 1.0.3 | Exception handling middleware | MIT |
 | `NuciAPI.Middleware.Logging` | 1.0.3 | Request logging middleware | MIT |
 | `NuciAPI.Middleware.Security` | 1.0.6 | Security middleware | MIT |
+| `NuciDAL` | 4.3.1 | JSON/XML/CSV repository abstractions and file-backed persistence for the WikiData cache | GPL-3.0-or-later |
 | `NuciLog` | 1.2.3 | Structured logging implementation | MIT |
 | `NuciLog.Core` | 3.1.1 | Logging abstractions (ILogger, Operation, LogInfoKey) | MIT |
 | `NuciSecurity.HMAC` | 4.1.5 | HMAC response signing | MIT |

@@ -1,58 +1,79 @@
 using System;
-using System.Collections.Concurrent;
-using System.Globalization;
 using System.IO;
-using System.Text.Json;
+
+using NuciDAL.Repositories;
 
 using ExonymsAPI.Configuration;
 
 namespace ExonymsAPI.Client.WikiData
 {
     /// <summary>
-    /// Persists WikiData entity documents and rate-limit state as one JSON file per identifier,
-    /// so the cache survives a process restart. Entries are read lazily and each file is replaced
-    /// atomically.
+    /// Persists WikiData entity documents and rate-limit state through a NuciDAL JSON repository,
+    /// so the cache survives a process restart. The repository loads lazily and writes atomically
+    /// when changes are saved.
     /// </summary>
     public sealed class FileWikiDataEntityCacheStore : IWikiDataEntityCacheStore
     {
-        private const string FileExtension = ".json";
         private const string TemporaryFileExtension = ".tmp";
-        private const string TimestampFormat = "O";
 
-        private static readonly JsonSerializerOptions SerializerOptions = new()
-        {
-            PropertyNameCaseInsensitive = true
-        };
-
-        private readonly ConcurrentDictionary<string, WikiDataFileCacheDocument> documents = new();
-        private readonly ConcurrentDictionary<string, object> fileLocks = new();
-        private readonly string cacheDirectory;
+        private readonly IFileRepository<WikiDataCacheEntity> repository;
 
         /// <summary>
-        /// Creates a file-backed cache store using the configured cache directory.
+        /// Creates a file-backed cache store using the configured cache file.
         /// </summary>
-        /// <param name="wikiDataSettings">The WikiData settings that hold the cache directory.</param>
+        /// <param name="wikiDataSettings">The WikiData settings that hold the cache file path.</param>
         public FileWikiDataEntityCacheStore(WikiDataSettings wikiDataSettings)
-            : this(wikiDataSettings.CacheDirectory)
+            : this(wikiDataSettings?.CacheFile)
         {
         }
 
         /// <summary>
-        /// Creates a file-backed cache store using the specified directory.
+        /// Creates a file-backed cache store using the specified cache file path.
         /// </summary>
-        /// <param name="cacheDirectory">The directory that holds the cache files.</param>
-        public FileWikiDataEntityCacheStore(string? cacheDirectory)
+        /// <param name="cacheFilePath">The path of the cache file.</param>
+        public FileWikiDataEntityCacheStore(string? cacheFilePath)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(cacheDirectory);
+            ArgumentException.ThrowIfNullOrWhiteSpace(cacheFilePath);
 
-            this.cacheDirectory = cacheDirectory;
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(cacheFilePath));
+
+            if (directory is not null)
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            EnsureStoreFileExists(cacheFilePath);
+
+            repository = new JsonRepository<WikiDataCacheEntity>(cacheFilePath);
+        }
+
+        private static void EnsureStoreFileExists(string cacheFilePath)
+        {
+            if (File.Exists(cacheFilePath))
+            {
+                return;
+            }
+
+            string temporaryFilePath = cacheFilePath + TemporaryFileExtension;
+            string emptyCollection = "[" + "]";
+
+            File.WriteAllText(temporaryFilePath, emptyCollection);
+
+            try
+            {
+                File.Move(temporaryFilePath, cacheFilePath, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(cacheFilePath))
+            {
+                File.Delete(temporaryFilePath);
+            }
         }
 
         bool IWikiDataEntityCacheStore.TryGetEntity(string wikiDataId, out WikiDataEntityCacheEntry? cacheEntry)
         {
-            WikiDataFileCacheDocument? document = GetDocument(wikiDataId);
+            WikiDataCacheEntity? entity = repository.TryGet(wikiDataId);
 
-            if (document is null || string.IsNullOrWhiteSpace(document.Json))
+            if (entity is null || string.IsNullOrWhiteSpace(entity.Json))
             {
                 cacheEntry = null;
 
@@ -61,9 +82,9 @@ namespace ExonymsAPI.Client.WikiData
 
             cacheEntry = new WikiDataEntityCacheEntry
             {
-                Json = document.Json,
-                EntityTag = document.EntityTag ?? string.Empty,
-                StoredAt = ParseTimestamp(document.StoredAt)
+                Json = entity.Json,
+                EntityTag = entity.EntityTag,
+                StoredAt = entity.StoredAt
             };
 
             return true;
@@ -73,182 +94,63 @@ namespace ExonymsAPI.Client.WikiData
         {
             ArgumentNullException.ThrowIfNull(cacheEntry);
 
-            lock (GetFileLock(wikiDataId))
+            WikiDataCacheEntity entity = new()
             {
-                WikiDataFileCacheDocument document = GetOrCreateDocument(wikiDataId);
+                Id = wikiDataId,
+                Json = cacheEntry.Json,
+                EntityTag = cacheEntry.EntityTag,
+                StoredAt = cacheEntry.StoredAt,
+                RateLimitedUntil = null
+            };
 
-                document.Json = cacheEntry.Json;
-                document.EntityTag = cacheEntry.EntityTag;
-                document.StoredAt = cacheEntry.StoredAt.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-                document.RateLimitedUntil = null;
-
-                WriteDocument(wikiDataId, document);
-            }
+            repository.Upsert(entity);
+            repository.SaveChanges();
         }
 
         bool IWikiDataEntityCacheStore.TryGetRateLimit(string wikiDataId, out DateTime suppressedUntil)
         {
-            WikiDataFileCacheDocument? document = GetDocument(wikiDataId);
+            WikiDataCacheEntity? entity = repository.TryGet(wikiDataId);
 
-            if (document is null || string.IsNullOrWhiteSpace(document.RateLimitedUntil))
+            if (entity?.RateLimitedUntil is not DateTime rateLimitedUntil)
             {
                 suppressedUntil = default;
 
                 return false;
             }
 
-            if (!DateTime.TryParse(
-                document.RateLimitedUntil,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out suppressedUntil))
-            {
-                suppressedUntil = default;
-
-                return false;
-            }
+            suppressedUntil = rateLimitedUntil;
 
             return true;
         }
 
         void IWikiDataEntityCacheStore.StoreRateLimit(string wikiDataId, DateTime suppressedUntil)
         {
-            lock (GetFileLock(wikiDataId))
+            WikiDataCacheEntity? entity = repository.TryGet(wikiDataId);
+
+            if (entity is null)
             {
-                WikiDataFileCacheDocument document = GetOrCreateDocument(wikiDataId);
-
-                document.RateLimitedUntil = suppressedUntil.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-                WriteDocument(wikiDataId, document);
+                entity = new WikiDataCacheEntity { Id = wikiDataId };
             }
+
+            entity.RateLimitedUntil = suppressedUntil;
+
+            repository.Upsert(entity);
+            repository.SaveChanges();
         }
 
         void IWikiDataEntityCacheStore.RemoveRateLimit(string wikiDataId)
         {
-            lock (GetFileLock(wikiDataId))
+            WikiDataCacheEntity? entity = repository.TryGet(wikiDataId);
+
+            if (entity?.RateLimitedUntil is null)
             {
-                WikiDataFileCacheDocument? document = GetDocument(wikiDataId);
-
-                if (document is null || document.RateLimitedUntil is null)
-                {
-                    return;
-                }
-
-                document.RateLimitedUntil = null;
-
-                WriteDocument(wikiDataId, document);
+                return;
             }
+
+            entity.RateLimitedUntil = null;
+
+            repository.Upsert(entity);
+            repository.SaveChanges();
         }
-
-        private static DateTime ParseTimestamp(string timestamp)
-        {
-            if (string.IsNullOrWhiteSpace(timestamp))
-            {
-                return default;
-            }
-
-            if (!DateTime.TryParse(
-                timestamp,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out DateTime parsedTimestamp))
-            {
-                return default;
-            }
-
-            return parsedTimestamp;
-        }
-
-        private WikiDataFileCacheDocument GetOrCreateDocument(string wikiDataId)
-        {
-            WikiDataFileCacheDocument? document = GetDocument(wikiDataId);
-
-            if (document is null)
-            {
-                document = new WikiDataFileCacheDocument();
-            }
-
-            return document;
-        }
-
-        private WikiDataFileCacheDocument? GetDocument(string wikiDataId)
-        {
-            if (documents.TryGetValue(wikiDataId, out WikiDataFileCacheDocument? cachedDocument))
-            {
-                return cachedDocument;
-            }
-
-            WikiDataFileCacheDocument? document = ReadDocument(wikiDataId);
-
-            if (document is null)
-            {
-                return null;
-            }
-
-            documents[wikiDataId] = document;
-
-            return document;
-        }
-
-        private WikiDataFileCacheDocument? ReadDocument(string wikiDataId)
-        {
-            string filePath = GetFilePath(wikiDataId);
-
-            if (!File.Exists(filePath))
-            {
-                return null;
-            }
-
-            try
-            {
-                string content = File.ReadAllText(filePath);
-
-                return JsonSerializer.Deserialize<WikiDataFileCacheDocument>(content, SerializerOptions);
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-            catch (IOException)
-            {
-                return null;
-            }
-        }
-
-        private void WriteDocument(string wikiDataId, WikiDataFileCacheDocument document)
-        {
-            Directory.CreateDirectory(cacheDirectory);
-
-            string filePath = GetFilePath(wikiDataId);
-            string temporaryFilePath = filePath + TemporaryFileExtension;
-
-            string content = JsonSerializer.Serialize(document, SerializerOptions);
-
-            File.WriteAllText(temporaryFilePath, content);
-            File.Move(temporaryFilePath, filePath, overwrite: true);
-
-            documents[wikiDataId] = document;
-        }
-
-        private string GetFilePath(string wikiDataId)
-            => Path.Combine(cacheDirectory, GetFileName(wikiDataId) + FileExtension);
-
-        private static string GetFileName(string wikiDataId)
-        {
-            if (string.IsNullOrWhiteSpace(wikiDataId))
-            {
-                return "invalid";
-            }
-
-            if (wikiDataId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            {
-                return "invalid";
-            }
-
-            return wikiDataId;
-        }
-
-        private object GetFileLock(string wikiDataId)
-            => fileLocks.GetOrAdd(wikiDataId, _ => new object());
     }
 }
