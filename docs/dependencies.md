@@ -12,21 +12,21 @@
 | `NuciAPI.Controllers` | 2.3.2 | Base controller classes (NuciApiController) | MIT |
 | `NuciAPI.Middleware.ExceptionHandling` | 1.0.3 | Exception handling middleware | MIT |
 | `NuciAPI.Middleware.Logging` | 1.0.3 | Request logging middleware | MIT |
-| `NuciAPI.Middleware.Security` | 1.0.6 | Security middleware | MIT |
+| `NuciAPI.Middleware.Security` | 1.0.7 | Security middleware | MIT |
 | `NuciDAL` | 4.3.1 | JSON/XML/CSV repository abstractions and file-backed persistence for the WikiData cache | GPL-3.0-or-later |
-| `NuciLog` | 1.2.3 | Structured logging implementation | MIT |
-| `NuciLog.Core` | 3.1.1 | Logging abstractions (ILogger, Operation, LogInfoKey) | MIT |
+| `NuciLog` | 1.2.4 | Structured logging implementation | MIT |
+| `NuciLog.Core` | 3.1.2 | Logging abstractions (ILogger, Operation, LogInfoKey) | MIT |
 | `NuciSecurity.HMAC` | 4.1.5 | HMAC response signing | MIT |
-| `NuciWeb.HTTP` | 1.7.3 | HttpClient factory, creator utilities | MIT |
+| `NuciWeb.HTTP` | 2.0.0 | HttpClient factory, creator utilities | MIT |
 
 ### Test Dependencies
 
 | Package | Version | Purpose | License |
 |---------|---------|---------|---------|
-| `Microsoft.NET.Test.Sdk` | 18.11.0 | Test runner infrastructure | MIT |
+| `Microsoft.NET.Test.Sdk` | 18.12.0 | Test runner infrastructure | MIT |
 | `Moq` | 4.21.0 | Mocking framework | BSD-3-Clause |
 | `NUnit` | 5.0.0 | Test framework | MIT |
-| `NUnit3TestAdapter` | 6.3.1 | VS Test Platform adapter | MIT |
+| `NUnit3TestAdapter` | 6.4.0 | VS Test Platform adapter | MIT |
 | `TngTech.ArchUnitNET.NUnit` | 0.13.5 | Architecture fitness tests | Apache-2.0 |
 
 ## Internal Dependencies

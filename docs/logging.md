@@ -8,8 +8,8 @@ The Exonyms API uses **NuciLog** for structured logging with custom operation ty
 
 | Component | Version | Purpose |
 |-----------|---------|---------|
-| NuciLog | 1.2.3 | Structured logging |
-| NuciLog.Core | 3.1.1 | Core logging infrastructure |
+| NuciLog | 1.2.4 | Structured logging |
+| NuciLog.Core | 3.1.2 | Core logging infrastructure |
 
 ## Log Structure
 

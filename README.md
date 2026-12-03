@@ -226,17 +226,17 @@ git push origin master --tags
 | `NuciAPI.Controllers` | `2.3.2` | Runtime | Controller and response handling. |
 | `NuciAPI.Middleware.ExceptionHandling` | `1.0.3` | Runtime | Exception handling middleware. |
 | `NuciAPI.Middleware.Logging` | `1.0.3` | Runtime | Request logging middleware. |
-| `NuciAPI.Middleware.Security` | `1.0.6` | Runtime | Security middleware. |
+| `NuciAPI.Middleware.Security` | `1.0.7` | Runtime | Security middleware. |
 | `NuciDAL` | `4.3.1` | Runtime | JSON repository used for the optional file-backed WikiData cache. |
-| `NuciLog` | `1.2.3` | Runtime | Application logging. |
-| `NuciLog.Core` | `3.1.1` | Runtime | Logging configuration and implementation. |
+| `NuciLog` | `1.2.4` | Runtime | Application logging. |
+| `NuciLog.Core` | `3.1.2` | Runtime | Logging configuration and implementation. |
 | `NuciSecurity.HMAC` | `4.1.5` | Runtime | HMAC response signing. |
-| `NuciWeb.HTTP` | `1.7.3` | Runtime | HTTP utilities. |
-| `Microsoft.AspNetCore.Mvc.Testing` | `10.0.0` | Development | Integration test host factory. |
-| `Microsoft.NET.Test.Sdk` | `18.11.0` | Development | Test runner infrastructure. |
+| `NuciWeb.HTTP` | `2.0.0` | Runtime | HTTP utilities. |
+| `Microsoft.AspNetCore.Mvc.Testing` | `10.0.15` | Development | Integration test host factory. |
+| `Microsoft.NET.Test.Sdk` | `18.12.0` | Development | Test runner infrastructure. |
 | `NUnit` | `5.0.0` | Development | Unit testing framework. |
-| `NUnit3TestAdapter` | `6.3.1` | Development | VS Test Platform adapter. |
-| `FluentAssertions` | `8.2.0` | Development | Assertion library. |
+| `NUnit3TestAdapter` | `6.4.0` | Development | VS Test Platform adapter. |
+| `FluentAssertions` | `8.11.0` | Development | Assertion library. |
 | `Moq` | `4.21.0` | Development | Test dependency mocking. |
 | `TngTech.ArchUnitNET.NUnit` | `0.13.5` | Development | Architecture fitness tests. |
 
